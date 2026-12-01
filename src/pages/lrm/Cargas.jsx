@@ -19,6 +19,9 @@ const n2 = v => Number(String(v ?? '').replace(',', '.')) || 0
 const fmt = (v, d = 1) => Number(v || 0).toLocaleString('es-CO', { maximumFractionDigits: d })
 const LB_A_KG = 0.45359237
 const PIE3_A_M3 = 0.0283168
+// Cómo se lee la base del costo: kg/lb reales, m³ (CBM) o unidades
+const UNI_COSTO_TXT = { kg:'kg reales', lb:'lb reales', cbm:'m³ (CBM)', unidad:'u' }
+const OPCIONES_COSTO = [['kg','kg real'],['lb','lb real'],['cbm','CBM (m³)'],['unidad','unidad']]
 const pies3Pieza = p => (n2(p.largo) * n2(p.ancho) * n2(p.alto)) / 1728
 
 const iStyle = {
@@ -288,10 +291,10 @@ function ModalRecibo({ bodegas: bodegasIniciales, clientes: clientesIniciales, o
   const cantCliente = f.cobro_por === 'unidad' ? n2(f.unidades) : f.cobro_por === 'in3' ? pulg3 : f.cobro_por === 'lb' ? kgCliente / LB_A_KG : kgCliente
   const cobro = cantCliente * n2(f.tarifa_cliente)
   // Lo que te cobra la bodega: peso real (kg o lb) o unidades, en US$ o pesos
-  const baseCosto = f.costo_unidad === 'unidad' ? n2(f.unidades) : f.costo_unidad === 'lb' ? tot.lb : tot.kg
+  const baseCosto = f.costo_unidad === 'unidad' ? n2(f.unidades) : f.costo_unidad === 'cbm' ? tot.m3 : f.costo_unidad === 'lb' ? tot.lb : tot.kg
   const costoMoneda = baseCosto * n2(f.costo_valor)
   const costo = f.costo_moneda === 'USD' ? costoMoneda * n2(f.trm) : costoMoneda
-  const textoCosto = `${fmt(baseCosto)} ${f.costo_unidad === 'unidad' ? 'u' : f.costo_unidad + ' reales'} × ${f.costo_moneda === 'USD' ? 'US$' + fmt(f.costo_valor, 2) : cop(f.costo_valor)}${f.costo_moneda === 'USD' ? ` = US$${fmt(costoMoneda, 2)}` : ''}`
+  const textoCosto = `${fmt(baseCosto, f.costo_unidad === 'cbm' ? 3 : 1)} ${UNI_COSTO_TXT[f.costo_unidad] || f.costo_unidad} × ${f.costo_moneda === 'USD' ? 'US$' + fmt(f.costo_valor, 2) : cop(f.costo_valor)}${f.costo_moneda === 'USD' ? ` = US$${fmt(costoMoneda, 2)}` : ''}`
 
   // Precio del cliente según su escalera (la propia o la general) y el escalón que alcanza
   const cliSel = clientes.find(c => c.id === f.cliente_id)
@@ -384,6 +387,7 @@ function ModalRecibo({ bodegas: bodegasIniciales, clientes: clientesIniciales, o
       aiu_lb: aiuLb, libras_aiu: Math.round(lbConAiu * 100) / 100, peso_cobrable_kg: kgCliente,
       tarifa_cliente: n2(f.tarifa_cliente), trm: n2(f.trm),
       tarifa_costo_usd: f.costo_moneda === 'USD' && f.costo_unidad === 'kg' ? n2(f.costo_valor) : null,
+      costo_cbm: f.costo_unidad === 'cbm' ? Math.round(n2(f.costo_valor) * (f.costo_moneda === 'USD' ? n2(f.trm) : 1)) : null,
       tarifa_costo: Math.round(costo / Math.max(kgCliente, 0.0001)),
       cobro_por: f.cobro_por, unidades: f.cobro_por === 'in3' ? pulg3 : (n2(f.unidades) || null), costo_total: Math.round(costo),
       etapa:'bodega', facturada: pasarACaja && (cobro > 0 || costo > 0), notas: f.notas || null,
@@ -526,8 +530,10 @@ function ModalRecibo({ bodegas: bodegasIniciales, clientes: clientesIniciales, o
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap:10, marginBottom:10 }}>
           {conAiu && <div><Etiqueta>AIU interno (lb por pieza)</Etiqueta><input id="wr-aiu" inputMode="decimal" value={f.aiu_lb_pieza} onChange={set('aiu_lb_pieza')} style={iStyle} /></div>}
           {(f.cobro_por === 'unidad' || f.costo_unidad === 'unidad') && <div><Etiqueta>Unidades en la carga</Etiqueta><input id="wr-unidades" inputMode="numeric" value={f.unidades} onChange={set('unidades')} placeholder="60" style={{ ...iStyle, borderColor: n2(f.unidades) ? 'var(--border)' : 'rgba(232,162,58,0.6)' }} /></div>}
-          <div><Etiqueta>Costo bodega ({f.costo_moneda === 'USD' ? 'US$' : '$'}/{UNIDAD_CORTA[f.costo_unidad]})</Etiqueta><input id="wr-costo-usd" inputMode="decimal" value={f.costo_valor} onChange={e => { setCostoAuto(false); setF(p => ({ ...p, costo_valor: e.target.value })) }} placeholder="5" style={iStyle} /></div>
-          <div><Etiqueta>TRM</Etiqueta><input id="wr-trm" inputMode="decimal" value={f.trm} onChange={set('trm')} placeholder="3326.96" style={iStyle} /></div>
+          <div><Etiqueta>Costo bodega ({f.costo_moneda === 'USD' ? 'US$' : '$'}/{UNIDAD_CORTA[f.costo_unidad]})</Etiqueta><input id="wr-costo-usd" inputMode="decimal" value={f.costo_valor} onChange={e => { setCostoAuto(false); setF(p => ({ ...p, costo_valor: e.target.value })) }} placeholder={f.costo_unidad === 'cbm' ? '2800000' : '5'} style={iStyle} /></div>
+          <div><Etiqueta>Te cobran por</Etiqueta><select id="wr-costo-unidad" value={f.costo_unidad} onChange={e => { setCostoAuto(false); const u = e.target.value; setF(p => ({ ...p, costo_unidad: u, ...(u === 'cbm' && p.costo_unidad !== 'cbm' ? { costo_moneda: 'COP', costo_valor: '' } : {}) })) }} style={iStyle}>{OPCIONES_COSTO.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+          <div><Etiqueta>Moneda del costo</Etiqueta><select id="wr-costo-moneda" value={f.costo_moneda} onChange={e => { setCostoAuto(false); setF(p => ({ ...p, costo_moneda: e.target.value })) }} style={iStyle}><option value="USD">US$</option><option value="COP">Pesos</option></select></div>
+          {f.costo_moneda === 'USD' && <div><Etiqueta>TRM</Etiqueta><input id="wr-trm" inputMode="decimal" value={f.trm} onChange={set('trm')} placeholder="3326.96" style={iStyle} /></div>}
           <div><Etiqueta>Cobras por</Etiqueta><select id="wr-cobro-por" value={f.cobro_por} onChange={e => { setTarifaAuto(false); setF(p => ({ ...p, cobro_por: e.target.value })) }} style={iStyle}><option value="kg">kg</option><option value="lb">lb</option><option value="unidad">unidad</option><option value="in3">cubicaje (pulg³)</option></select></div>
           {f.cobro_por !== 'unidad' && f.cobro_por !== 'in3' && <div><Etiqueta>Kg al cliente</Etiqueta><input id="wr-cobrable" inputMode="decimal" value={f.peso_cobrable_kg} onChange={set('peso_cobrable_kg')} placeholder={fmt(lbConAiu * LB_A_KG)} style={iStyle} /></div>}
           <div><Etiqueta>Le cobras (COP/{UNIDAD_CORTA[f.cobro_por]})</Etiqueta><input id="wr-tarifa-cliente" inputMode="numeric" value={f.tarifa_cliente} onChange={e => { setTarifaAuto(false); setF(p => ({ ...p, tarifa_cliente: e.target.value })) }} placeholder="20000" style={iStyle} /></div>
@@ -605,7 +611,7 @@ function ModalDetalle({ carga, cliente, clienteFicha, bodega, onAvanzar, onAvisa
             </tr>
           ))}</tbody>
         </table>
-        <div style={{ fontSize:12, color:'var(--text2)', marginBottom:16 }}>Total: {carga.piezas} pzs · {fmt(carga.libras, 0)} lb · {fmt(carga.peso_kg)} kg · {fmt(carga.pies3, 3)} ft³ · {fmt(carga.cbm, 3)} m³ · al cliente {carga.cobro_por === 'unidad' ? `${fmt(carga.unidades, 0)} unidades` : carga.cobro_por === 'in3' ? `${fmt(pulg3Carga(carga), 0)} pulg³` : `${fmt(carga.peso_cobrable_kg)} kg`}{carga.aiu_lb ? ` (AIU interno ${fmt(carga.aiu_lb)} lb)` : ''}{carga.tarifa_costo_usd ? ` · costo US$${fmt(carga.tarifa_costo_usd, 2)}/kg, TRM ${fmt(carga.trm, 2)}` : ''}</div>
+        <div style={{ fontSize:12, color:'var(--text2)', marginBottom:16 }}>Total: {carga.piezas} pzs · {fmt(carga.libras, 0)} lb · {fmt(carga.peso_kg)} kg · {fmt(carga.pies3, 3)} ft³ · {fmt(carga.cbm, 3)} m³ · al cliente {carga.cobro_por === 'unidad' ? `${fmt(carga.unidades, 0)} unidades` : carga.cobro_por === 'in3' ? `${fmt(pulg3Carga(carga), 0)} pulg³` : `${fmt(carga.peso_cobrable_kg)} kg`}{carga.aiu_lb ? ` (AIU interno ${fmt(carga.aiu_lb)} lb)` : ''}{carga.tarifa_costo_usd ? ` · costo US$${fmt(carga.tarifa_costo_usd, 2)}/kg, TRM ${fmt(carga.trm, 2)}` : carga.costo_cbm ? ` · costo ${cop(carga.costo_cbm)}/CBM` : ''}</div>
 
         <div style={{ fontSize:12, fontWeight:700, color:'var(--text)', marginBottom:8 }}>Trazabilidad</div>
         <div style={{ borderLeft:'2px solid var(--border2)', marginLeft:6, paddingLeft:14, marginBottom:14 }}>
@@ -787,11 +793,12 @@ function RelacionCarga({ cargas, clientes, bodegas, inicial, onCerrar }) {
 // Actualiza la carga y sus movimientos en Caja (cuenta por cobrar y factura del proveedor).
 function ModalEditarValores({ carga, bodega, onCerrar, onGuardado }) {
   const conTarifaUsd = !!n2(carga.tarifa_costo_usd)
+  const porCbm = !conTarifaUsd && n2(carga.costo_cbm)
   const [f, setF] = useState({
     cobro_por: carga.cobro_por || 'kg', kg: String(carga.peso_cobrable_kg ?? ''), unidades: String(carga.unidades ?? ''), pulg3: String(pulg3Carga(carga) || ''),
     tarifa: String(carga.tarifa_cliente ?? ''), trm: String(carga.trm ?? ''),
-    modo: conTarifaUsd ? 'tarifa' : 'total',
-    costo_valor: conTarifaUsd ? String(carga.tarifa_costo_usd) : '', costo_moneda: 'USD', costo_unidad: 'kg',
+    modo: conTarifaUsd || porCbm ? 'tarifa' : 'total',
+    costo_valor: conTarifaUsd ? String(carga.tarifa_costo_usd) : porCbm ? String(carga.costo_cbm) : '', costo_moneda: porCbm ? 'COP' : 'USD', costo_unidad: porCbm ? 'cbm' : 'kg',
     costo_total: String(Math.round(costoCarga(carga)) || ''),
     proveedor: bodega?.operador || bodega?.nombre || carga.proveedor || '',
   })
@@ -810,7 +817,7 @@ function ModalEditarValores({ carga, bodega, onCerrar, onGuardado }) {
   const kgCli = n2(f.kg)
   const cant = f.cobro_por === 'unidad' ? n2(f.unidades) : f.cobro_por === 'in3' ? n2(f.pulg3) : f.cobro_por === 'lb' ? kgCli / LB_A_KG : kgCli
   const cobro = Math.round(cant * n2(f.tarifa))
-  const base = f.costo_unidad === 'unidad' ? n2(f.unidades) : f.costo_unidad === 'lb' ? n2(carga.libras) : n2(carga.peso_kg) || n2(carga.libras) * LB_A_KG
+  const base = f.costo_unidad === 'unidad' ? n2(f.unidades) : f.costo_unidad === 'cbm' ? (n2(carga.cbm) || n2(carga.pies3) * PIE3_A_M3) : f.costo_unidad === 'lb' ? n2(carga.libras) : n2(carga.peso_kg) || n2(carga.libras) * LB_A_KG
   const costo = f.modo === 'total' ? Math.round(n2(String(f.costo_total).replace(/\./g, '')))
     : Math.round(base * n2(f.costo_valor) * (f.costo_moneda === 'USD' ? n2(f.trm) : 1))
   const movCobro = movs.find(m => m.tipo === 'cobro_cliente'), movCosto = movs.find(m => m.tipo === 'costo_proveedor')
@@ -825,11 +832,12 @@ function ModalEditarValores({ carga, bodega, onCerrar, onGuardado }) {
     const ref = `WR ${carga.guia}`
     const notaCobro = `${fmt(cant)} ${UNIDAD_CORTA[f.cobro_por]} × ${cop(n2(f.tarifa))}`
     const notaCosto = f.modo === 'total' ? 'Costo corregido a mano'
-      : `${fmt(base)} ${f.costo_unidad === 'unidad' ? 'u' : f.costo_unidad + ' reales'} × ${f.costo_moneda === 'USD' ? 'US$' + fmt(f.costo_valor, 2) + ' · TRM ' + fmt(f.trm, 2) : cop(f.costo_valor)}`
+      : `${fmt(base, f.costo_unidad === 'cbm' ? 3 : 1)} ${UNI_COSTO_TXT[f.costo_unidad] || f.costo_unidad} × ${f.costo_moneda === 'USD' ? 'US$' + fmt(f.costo_valor, 2) + ' · TRM ' + fmt(f.trm, 2) : cop(f.costo_valor)}`
     const { error: e } = await supabase.from('lrm_cargas').update({
       cobro_por: f.cobro_por, unidades: f.cobro_por === 'in3' ? Math.round(n2(f.pulg3)) : (n2(f.unidades) || null), peso_cobrable_kg: kgCli, tarifa_cliente: n2(f.tarifa), trm: n2(f.trm),
       costo_total: costo, tarifa_costo: Math.round(costo / Math.max(kgCli, 0.0001)),
       tarifa_costo_usd: f.modo === 'tarifa' && f.costo_moneda === 'USD' && f.costo_unidad === 'kg' ? n2(f.costo_valor) : null,
+      costo_cbm: f.modo === 'tarifa' && f.costo_unidad === 'cbm' ? Math.round(n2(f.costo_valor) * (f.costo_moneda === 'USD' ? n2(f.trm) : 1)) : null,
     }).eq('id', carga.id)
     if (e) { setGuardando(false); return setError('No se pudo guardar: ' + e.message) }
     // Cuenta por cobrar al cliente
@@ -872,7 +880,7 @@ function ModalEditarValores({ carga, bodega, onCerrar, onGuardado }) {
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(110px, 100%), 1fr))', gap:8 }}>
               <div><Etiqueta>Valor</Etiqueta><input id="ed-costo-valor" inputMode="decimal" value={f.costo_valor} onChange={set('costo_valor')} placeholder="5" style={iStyle} /></div>
               <div><Etiqueta>Moneda</Etiqueta><select value={f.costo_moneda} onChange={set('costo_moneda')} style={iStyle}><option>USD</option><option>COP</option></select></div>
-              <div><Etiqueta>Por</Etiqueta><select value={f.costo_unidad} onChange={set('costo_unidad')} style={iStyle}><option value="kg">kg real</option><option value="lb">lb real</option><option value="unidad">unidad</option></select></div>
+              <div><Etiqueta>Por</Etiqueta><select id="ed-costo-unidad" value={f.costo_unidad} onChange={set('costo_unidad')} style={iStyle}>{OPCIONES_COSTO.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
               {f.costo_moneda === 'USD' && <div><Etiqueta>TRM</Etiqueta><input id="ed-trm" inputMode="decimal" value={f.trm} onChange={set('trm')} style={iStyle} /></div>}
             </div>
           ) : (
