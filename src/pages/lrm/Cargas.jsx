@@ -61,6 +61,7 @@ export default function Cargas() {
   const [verBodegas, setVerBodegas] = useState(false)
   const [avisar, setAvisar] = useState(null)            // { carga, etapa } para mandar el aviso al cliente
   const [relacion, setRelacion] = useState(null)        // ids de cargas con que arranca la relación de carga
+  const [verCbm, setVerCbm] = useState(false)           // pasar cargas guardadas a costo por CBM
 
   const cargar = async () => {
     const [ca, bo, cl] = await Promise.all([
@@ -119,6 +120,7 @@ export default function Cargas() {
           <button onClick={() => setVerBodegas(true)} className="btn" style={{ fontSize:11 }}>⚙ Bodegas</button>
         </div>
         <div style={{ display:'flex', gap:8 }}>
+          <button id="btn-cbm" onClick={() => setVerCbm(true)} className="btn" style={{ padding:'9px 14px' }}>📦 Costo por CBM</button>
           <button id="btn-relacion" onClick={() => setRelacion([])} className="btn" style={{ padding:'9px 14px' }}>📋 Relación de recibidos</button>
           <button onClick={() => setNuevo(true)} className="btn-gold" style={{ padding:'9px 18px' }}>+ Recibo de bodega</button>
         </div>
@@ -188,6 +190,7 @@ export default function Cargas() {
       {nuevo && <ModalRecibo bodegas={bodegas.filter(b => b.activa)} clientes={clientes} onCerrar={() => setNuevo(false)} onGuardado={() => { setNuevo(false); cargar() }} />}
       {detalle && <ModalDetalle carga={detalle} cliente={nombreCliente(detalle.cliente_id)} clienteFicha={clientes.find(x => x.id === detalle.cliente_id)} bodega={bodegas.find(b => b.id === detalle.bodega_id)}
         onAvanzar={avanzar} onAvisar={(c) => { setDetalle(null); setAvisar({ carga:c, etapa:c.etapa }) }} onRelacion={(c) => { setDetalle(null); setRelacion([c.id]) }} onCerrar={() => setDetalle(null)} onCambio={() => { setDetalle(null); cargar() }} />}
+      {verCbm && <ModalCostoCBM cargas={cargas} bodegas={bodegas} clientes={clientes} bodegaInicial={filtroBodega} onCerrar={() => setVerCbm(false)} onGuardado={() => { setVerCbm(false); cargar() }} />}
       {relacion && <RelacionCarga cargas={cargas} clientes={clientes} bodegas={bodegas} inicial={relacion} onCerrar={() => setRelacion(null)} />}
       {avisar && <ModalAviso carga={avisar.carga} etapa={avisar.etapa} cliente={clientes.find(x => x.id === avisar.carga.cliente_id)}
         bodega={bodegas.find(b => b.id === avisar.carga.bodega_id)} onCerrar={() => setAvisar(null)} />}
@@ -905,6 +908,113 @@ function ModalEditarValores({ carga, bodega, onCerrar, onGuardado }) {
 
 // ── Bodegas ───────────────────────────────────────────────────────────────
 const BODEGA_VACIA = { nombre:'', operador:'', pais:'Estados Unidos', ciudad:'', direccion:'', telefono:'', email:'', usd_perfumes:'5', aiu_lb_pieza:'2', tarifas_usd:{} }
+// ── Pasar cargas ya guardadas a costo por CBM ───────────────────────────────
+// Recalcula el costo de cada carga con m³ × tarifa por CBM y corrige su factura de proveedor en Caja,
+// así Caja, Reportes, Dashboard y la utilidad del mes quedan con el costo real.
+function ModalCostoCBM({ cargas, bodegas, clientes, bodegaInicial, onCerrar, onGuardado }) {
+  const [tarifa, setTarifa] = useState('2800000')
+  const [bodegaId, setBodegaId] = useState(bodegaInicial || '')
+  const [categoria, setCategoria] = useState('Perfumes')
+  const [desde, setDesde] = useState(hoyISO().slice(0, 7) + '-01')
+  const [movs, setMovs] = useState([])
+  const [cerrados, setCerrados] = useState([])
+  const [quitadas, setQuitadas] = useState({})
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    supabase.from('lrm_movimientos').select('*').eq('tipo', 'costo_proveedor').not('carga_id', 'is', null).then(r => setMovs(r.data || []))
+    supabase.from('lrm_cierres').select('mes').then(r => setCerrados((r.data || []).map(x => x.mes)))
+  }, [])
+  const categorias = [...new Set(cargas.map(c => c.categoria).filter(Boolean))].sort()
+  const m3De = c => n2(c.cbm) || n2(c.pies3) * PIE3_A_M3
+  const t = n2(String(tarifa).replace(/\./g, ''))
+  const filas = cargas
+    .filter(c => (!bodegaId || c.bodega_id === bodegaId) && (!categoria || c.categoria === categoria) && (c.fecha_recibo || '') >= desde && m3De(c) > 0)
+    .sort((a, b) => String(a.fecha_recibo).localeCompare(String(b.fecha_recibo)))
+    .map(c => {
+      const mov = movs.find(m => m.carga_id === c.id)
+      const antes = mov ? n2(mov.monto) : Math.round(costoCarga(c))
+      const ahora = Math.round(m3De(c) * t)
+      const cobro = Math.round(cobroCarga(c))
+      const cerrado = cerrados.includes(((mov?.fecha || c.fecha_recibo) || '').slice(0, 7))
+      return { c, mov, m3: m3De(c), antes, ahora, cobro, utilidad: cobro - ahora, cerrado }
+    })
+  const elegidas = filas.filter(f => !f.cerrado && !quitadas[f.c.id])
+  const tot = elegidas.reduce((s, f) => ({ m3: s.m3 + f.m3, antes: s.antes + f.antes, ahora: s.ahora + f.ahora, cobro: s.cobro + f.cobro }), { m3:0, antes:0, ahora:0, cobro:0 })
+  const nombreCli = id => clientes.find(x => x.id === id)?.nombre || '—'
+
+  const aplicar = async () => {
+    if (!t) return setError('Escribe cuánto te cobran por CBM.')
+    if (!elegidas.length) return setError('No hay cargas para recalcular.')
+    setGuardando(true); setError('')
+    for (const f of elegidas) {
+      const { c, mov, m3, ahora } = f
+      const nota = `${fmt(m3, 3)} m³ (CBM) × ${cop(t)}`
+      const kgCli = n2(c.peso_cobrable_kg)
+      const { error: e } = await supabase.from('lrm_cargas').update({
+        costo_total: ahora, costo_cbm: t, tarifa_costo_usd: null, tarifa_costo: Math.round(ahora / Math.max(kgCli, 0.0001)),
+      }).eq('id', c.id)
+      if (e) { setGuardando(false); return setError(`No se pudo guardar WR ${c.guia}: ${e.message}`) }
+      const bod = bodegas.find(b => b.id === c.bodega_id)
+      if (mov) await supabase.from('lrm_movimientos').update({ monto: ahora, notas: nota }).eq('id', mov.id)
+      else if (ahora > 0) await supabase.from('lrm_movimientos').insert({ tipo:'costo_proveedor', concepto:'flete', proveedor: bod?.operador || bod?.nombre || c.proveedor || null, carga_id: c.id, monto: ahora, fecha: c.fecha_recibo || hoyISO(), referencia: `WR ${c.guia}`, notas: nota })
+      await supabase.from('lrm_carga_eventos').insert({ carga_id: c.id, etapa: c.etapa, nota: `Costo pasado a CBM: ${cop(f.antes)} → ${cop(ahora)}` })
+    }
+    setGuardando(false); onGuardado()
+  }
+
+  const th = { fontWeight:500, padding:'4px 6px', textAlign:'right' }, td = { padding:'4px 6px', textAlign:'right', whiteSpace:'nowrap' }
+  return (
+    <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, padding:12 }}>
+      <div style={{ background:'var(--bg2)', borderRadius:16, padding:22, width:'100%', maxWidth:860, border:'1px solid var(--gold-border)', maxHeight:'94vh', overflowY:'auto' }}>
+        <div style={{ fontSize:18, fontWeight:800, color:'var(--text)', marginBottom:4 }}>Costo por CBM</div>
+        <div style={{ fontSize:12, color:'var(--text3)', marginBottom:14 }}>Recalcula el costo de las cargas con m³ × tarifa por CBM y corrige la factura del proveedor en Caja. Así Caja, Reportes, el Dashboard y la utilidad del mes quedan con el costo real. Lo que le cobras al cliente no cambia.</div>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap:10, marginBottom:12 }}>
+          <div><Etiqueta>Te cobran por CBM (pesos)</Etiqueta><input id="cbm-tarifa" inputMode="numeric" value={tarifa} onChange={e => setTarifa(e.target.value)} style={iStyle} /></div>
+          <div><Etiqueta>Bodega</Etiqueta><select id="cbm-bodega" value={bodegaId} onChange={e => setBodegaId(e.target.value)} style={iStyle}><option value="">Todas</option>{bodegas.map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}</select></div>
+          <div><Etiqueta>Categoría</Etiqueta><select id="cbm-categoria" value={categoria} onChange={e => setCategoria(e.target.value)} style={iStyle}><option value="">Todas</option>{categorias.map(n => <option key={n}>{n}</option>)}</select></div>
+          <div><Etiqueta>Recibidas desde</Etiqueta><input id="cbm-desde" type="date" value={desde} onChange={e => setDesde(e.target.value)} style={iStyle} /></div>
+        </div>
+        {filas.length === 0 ? <Vacio>No hay cargas con medidas en ese filtro.</Vacio> : (
+          <div style={{ overflowX:'auto' }}>
+            <table style={{ width:'100%', borderCollapse:'collapse', fontSize:12, color:'var(--text2)' }}>
+              <thead><tr style={{ color:'var(--text3)', fontSize:11 }}>
+                <th style={{ ...th, textAlign:'left' }}></th><th style={{ ...th, textAlign:'left' }}>WR</th><th style={{ ...th, textAlign:'left' }}>Cliente</th><th style={th}>m³</th><th style={th}>Cobro</th><th style={th}>Costo antes</th><th style={th}>Costo CBM</th><th style={th}>Utilidad</th>
+              </tr></thead>
+              <tbody>
+                {filas.map(f => (
+                  <tr key={f.c.id} style={{ borderTop:'1px solid var(--border)', opacity: f.cerrado || quitadas[f.c.id] ? 0.45 : 1 }}>
+                    <td style={{ padding:'4px 6px' }}><input type="checkbox" disabled={f.cerrado} checked={!f.cerrado && !quitadas[f.c.id]} onChange={e => setQuitadas(p => ({ ...p, [f.c.id]: !e.target.checked }))} /></td>
+                    <td style={{ padding:'4px 6px' }}>{f.c.guia}<div style={{ fontSize:10, color:'var(--text4)' }}>{f.c.fecha_recibo}{f.cerrado ? ' · mes cerrado' : ''}</div></td>
+                    <td style={{ padding:'4px 6px' }}>{nombreCli(f.c.cliente_id)}</td>
+                    <td style={td}>{fmt(f.m3, 3)}</td>
+                    <td style={td}>{cop(f.cobro)}</td>
+                    <td style={td}>{cop(f.antes)}</td>
+                    <td style={{ ...td, color:'var(--red)' }}>{cop(f.ahora)}</td>
+                    <td style={{ ...td, color: f.utilidad >= 0 ? 'var(--green)' : 'var(--red)', fontWeight:700 }}>{f.utilidad < 0 ? '−' : ''}{cop(f.utilidad)}<div style={{ fontSize:10, fontWeight:400, color:'var(--text4)' }}>{f.cobro ? Math.round(f.utilidad / f.cobro * 100) + '%' : ''}</div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap:8, padding:'12px 14px', borderRadius:10, background:'var(--bg4)', margin:'12px 0', fontSize:12, color:'var(--text2)' }}>
+          <div>{elegidas.length} cargas · <b>{fmt(tot.m3, 3)} m³</b></div>
+          <div>Costo antes <b>{cop(tot.antes)}</b></div>
+          <div>Costo por CBM <b style={{ color:'var(--red)' }}>{cop(tot.ahora)}</b></div>
+          <div>Utilidad <b style={{ color: tot.cobro - tot.ahora >= 0 ? 'var(--green)' : 'var(--red)', fontSize:14 }}>{tot.cobro - tot.ahora < 0 ? '−' : ''}{cop(tot.cobro - tot.ahora)}</b><div style={{ fontSize:11, color: tot.antes - tot.ahora >= 0 ? 'var(--green)' : 'var(--red)' }}>{tot.antes - tot.ahora >= 0 ? '+' : '−'}{cop(tot.antes - tot.ahora)} frente a antes</div></div>
+        </div>
+        {filas.some(f => f.cerrado) && <div style={{ fontSize:11, color:'#E8A23A', marginBottom:10 }}>Las cargas de meses cerrados en Caja no se tocan. Reabre el mes si quieres corregirlas.</div>}
+        {error && <div style={{ fontSize:12, color:'var(--red)', marginBottom:10 }}>{error}</div>}
+        <div style={{ display:'flex', gap:10 }}>
+          <button id="cbm-aplicar" onClick={aplicar} disabled={guardando || !elegidas.length} className="btn-green" style={{ flex:1 }}>{guardando ? 'Guardando…' : `Pasar ${elegidas.length} cargas a CBM`}</button>
+          <button onClick={onCerrar} className="btn">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function ModalBodegas({ bodegas, onCerrar, onCambio }) {
   const [editando, setEditando] = useState(null)
   const guardar = async () => {
