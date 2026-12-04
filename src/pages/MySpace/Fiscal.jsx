@@ -8,6 +8,7 @@ import { supabase } from '../../lib/supabase'
 import { useAjuste } from './MiDia'
 import { useCuentas, cop } from './Cuentas'
 import { esCredito } from './Finanzas'
+import { CargarFacturas, USOS } from './Facturas'
 
 const AZUL = '#7B93FF'
 const iStyle = { width:'100%', padding:'9px 11px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid var(--border)', color:'var(--text)', fontSize:15, fontFamily:'inherit', outline:'none', marginTop:5, boxSizing:'border-box' }
@@ -86,6 +87,8 @@ export default function Fiscal() {
   const { valor: cfgGuardada, guardar } = useAjuste('fiscal')
   const [datos, setDatos] = useState(null)
   const [editar, setEditar] = useState(false)
+  const [cargar, setCargar] = useState(false)
+  const [recarga, setRecarga] = useState(0)
   const { cuentas, saldo } = useCuentas()
   const [local, setLocal] = useState(null)              // lo último que guardaste (se ve al instante)
   const cfg = local || cfgGuardada || {}
@@ -103,8 +106,9 @@ export default function Fiscal() {
       supabase.from('my_space_ingresos_v2').select('fecha,fuente,monto,cuenta_id').gte('fecha', de).lte('fecha', a),
       supabase.from('my_space_gastos_v2').select('fecha,monto,cuenta_id,forma_pago').gte('fecha', de).lte('fecha', a),
       supabase.from('lrm_movimientos').select('fecha,tipo,monto').gte('fecha', de).lte('fecha', a).in('tipo', ['cobro_cliente', 'abono_cliente', 'costo_proveedor']),
-    ]).then(([i, g, m]) => setDatos({ ingresos: i.data || [], gastos: g.data || [], lrm: m.data || [] }))
-  }, [anio])
+      supabase.from('my_space_gastos_v2').select('monto,iva,uso_fiscal,cufe,numero_factura').gte('fecha', de).lte('fecha', a).not('numero_factura', 'is', null),
+    ]).then(([i, g, m, f]) => setDatos({ ingresos: i.data || [], gastos: g.data || [], lrm: m.data || [], facturas: f.error ? null : f.data || [] }))
+  }, [anio, recarga])
 
   const R = useMemo(() => {
     if (!datos) return null
@@ -131,14 +135,19 @@ export default function Fiscal() {
     const ini = new Date(anio, 0, 1), fin = new Date(anio, 11, 31)
     const frac = anio < hoy.getFullYear() ? 1 : anio > hoy.getFullYear() ? 0 : Math.max(0.02, (hoy - ini) / (fin - ini))
     const proy = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'patri' || !frac ? x : x / frac]))
-    return { v, proy, frac, lrmCobros, lrmCostos, otrosIngresos, saldosCuentas, bienes }
+    const fac = datos.facturas || []
+    const facPor = k => sum(fac, x => (x.uso_fiscal || 'personal') === k)
+    const facturas = datos.facturas ? { n: fac.length, total: sum(fac), iva: fac.reduce((s, x) => s + num(x.iva), 0), personal: facPor('personal'), negocio: facPor('negocio'), salud: facPor('salud') } : null
+    return { v, proy, frac, lrmCobros, lrmCostos, otrosIngresos, saldosCuentas, bienes, facturas }
   }, [datos, cuentas, saldo, ajustes, activos, anio])
 
   if (!R) return <div className="panel" style={{ fontSize:13, color:'var(--text3)' }}>Cargando tu año fiscal…</div>
 
   const obliga = TOPES.filter(t => R.v[t.id] >= t.uvt * uvt)
   const obligaraProy = TOPES.filter(t => R.proy[t.id] >= t.uvt * uvt && R.v[t.id] < t.uvt * uvt)
-  const est = estimarRenta({ ingresos: R.proy.ingresos, costos: R.lrmCostos / (R.frac || 1), uvt, dependiente: cfg.dependiente || '10', poliza: num(cfg.poliza_anual), aportaSS: !!cfg.aporta_ss })
+  const costosNegocio = R.lrmCostos + (R.facturas?.negocio || 0)
+  const polizaAnio = Math.max(num(cfg.poliza_anual), R.facturas?.salud || 0)
+  const est = estimarRenta({ ingresos: R.proy.ingresos, costos: costosNegocio / (R.frac || 1), uvt, dependiente: cfg.dependiente || '10', poliza: polizaAnio, aportaSS: !!cfg.aporta_ss })
   const ivaTope = 3500 * uvt, ivaProy = R.lrmCobros / (R.frac || 1)
   const mesesRestantes = anio === hoy.getFullYear() ? 12 - hoy.getMonth() : 12
   const ssMes = (R.proy.ingresos / 12) * 0.4 * 0.285
@@ -155,6 +164,7 @@ export default function Fiscal() {
           {[hoy.getFullYear() - 1, hoy.getFullYear(), hoy.getFullYear() + 1].map(a => (
             <button key={a} id={`fis-anio-${a}`} type="button" onClick={() => setAnio(a)} className="btn" style={{ width:'auto', padding:'6px 12px', fontSize:12, ...(a === anio ? { background:`${AZUL}26`, color:AZUL, borderColor:`${AZUL}66` } : {}) }}>{a}</button>
           ))}
+          <button id="fis-cargar" type="button" onClick={() => setCargar(true)} className="btn-gold" style={{ width:'auto', padding:'6px 12px', fontSize:12 }}>📎 Facturas</button>
           <button id="fis-editar" type="button" onClick={() => setEditar(e => !e)} className="btn" style={{ width:'auto', padding:'6px 12px', fontSize:12 }}>{editar ? 'Listo' : '⚙ Datos'}</button>
         </div>
       </div>
@@ -191,6 +201,29 @@ export default function Fiscal() {
         <div style={{ fontSize:11, color:'var(--text4)', marginTop:8 }}>De dónde sale: LRM Trade (cobros {millones(R.lrmCobros)}, costos {millones(R.lrmCostos)}) + Plata (ingresos {millones(R.otrosIngresos)}). Los retiros de LRM no se suman dos veces. Lo que no anotas en la app, súmalo en ⚙ Datos.</div>
       </div>
 
+      {/* Facturas electrónicas del año */}
+      <div className="panel" style={{ marginBottom:14 }}>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8 }}>
+          <div style={{ fontSize:11, letterSpacing:2, fontWeight:700, color:'var(--text3)' }}>FACTURAS ELECTRÓNICAS DEL {anio}</div>
+          <button type="button" onClick={() => setCargar(true)} className="btn" style={{ width:'auto', fontSize:11.5, padding:'4px 10px' }}>📎 Cargar</button>
+        </div>
+        {!R.facturas ? <div style={{ fontSize:12, color:'#E8A23A' }}>Falta correr el SQL 36 en Supabase para guardar facturas.</div>
+          : R.facturas.n === 0 ? <div style={{ fontSize:12.5, color:'var(--text3)' }}>Aún no has cargado facturas de este año. Cada vez que te llegue una al correo, sube el .zip o el .xml aquí: así llegas a la declaración con todo soportado.</div>
+          : (
+            <div id="fis-facturas" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap:8 }}>
+              {[['Facturas', `${R.facturas.n} · ${millones(R.facturas.total)}`], [USOS.negocio, millones(R.facturas.negocio)], [USOS.salud, millones(R.facturas.salud)], [USOS.personal, millones(R.facturas.personal)], ['IVA pagado', millones(R.facturas.iva)]].map(([l, v]) => (
+                <div key={l} style={{ padding:'8px 10px', borderRadius:9, background:'var(--bg4)' }}>
+                  <div style={{ fontSize:10, color:'var(--text4)', textTransform:'uppercase', letterSpacing:0.8 }}>{l}</div>
+                  <div style={{ fontSize:14, fontWeight:800, color:'var(--text)' }}>{v}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        {R.facturas?.n > 0 && <div style={{ fontSize:11, color:'var(--text4)', marginTop:8 }}>Los costos de LRM Trade con factura y la salud ya cuentan en el impuesto estimado. Lo personal suma al 1% de compras con factura electrónica.</div>}
+      </div>
+
+      {cargar && <CargarFacturas cedula={cfg.cedula} onCerrar={() => setCargar(false)} onGuardado={() => { setCargar(false); setRecarga(x => x + 1) }} />}
+
       {/* IVA */}
       <div className="panel" style={{ marginBottom:14 }}>
         <div style={{ fontSize:11, letterSpacing:2, fontWeight:700, color:'var(--text3)', marginBottom:6 }}>IVA · NO RESPONSABLE</div>
@@ -214,7 +247,7 @@ export default function Fiscal() {
             </div>
           ))}
         </div>
-        <div style={{ fontSize:11.5, color:'var(--text3)', marginTop:8 }}>Calculado {est.via}, con tu hija como dependiente{num(cfg.poliza_anual) ? ` y ${cop(num(cfg.poliza_anual))} de póliza de salud` : ''}{cfg.aporta_ss ? ' y tus aportes de salud y pensión' : ''}. Es para planear: el valor final lo confirma el contador.</div>
+        <div style={{ fontSize:11.5, color:'var(--text3)', marginTop:8 }}>Calculado {est.via}, con tu hija como dependiente{polizaAnio ? ` y ${cop(polizaAnio)} de póliza de salud` : ''}{cfg.aporta_ss ? ' y tus aportes de salud y pensión' : ''}. Es para planear: el valor final lo confirma el contador.</div>
         {!cfg.aporta_ss && R.proy.ingresos / 12 >= 1750000 && (
           <div style={{ fontSize:11.5, color:'#E8A23A', marginTop:8 }}>⚠️ Como independiente que gana más de un salario mínimo, te toca cotizar salud y pensión: unos <b>{cop(ssMes)}</b> al mes (28,5% sobre el 40% de lo que ganas). Además te baja el impuesto y te sirve para el crédito.</div>
         )}
@@ -243,14 +276,14 @@ export default function Fiscal() {
 
 function DatosFiscales({ anio, cfg, uvt, activos, ajustes, saldosCuentas, esActual, onGuardar }) {
   const [f, setF] = useState({
-    uvt: String(cfg.uvt?.[anio] || ''), dependiente: cfg.dependiente || '10', poliza_anual: String(cfg.poliza_anual || ''), aporta_ss: !!cfg.aporta_ss,
+    cedula: cfg.cedula || '', uvt: String(cfg.uvt?.[anio] || ''), dependiente: cfg.dependiente || '10', poliza_anual: String(cfg.poliza_anual || ''), aporta_ss: !!cfg.aporta_ss,
     ingresos: String(ajustes.ingresos || ''), consig: String(ajustes.consig || ''), compras: String(ajustes.compras || ''), tc: String(ajustes.tc || ''), patri: String(ajustes.patri || ''),
   })
   const [bienes, setBienes] = useState(activos.length ? activos : [{ nombre:'', valor:'' }])
   const set = k => e => setF(p => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }))
   const guardar = () => onGuardar(c => ({
     uvt: { ...(c.uvt || {}), ...(num(f.uvt) ? { [anio]: num(f.uvt) } : {}) },
-    dependiente: f.dependiente, poliza_anual: num(f.poliza_anual), aporta_ss: f.aporta_ss,
+    cedula: String(f.cedula || '').replace(/\D/g, ''), dependiente: f.dependiente, poliza_anual: num(f.poliza_anual), aporta_ss: f.aporta_ss,
     ajustes: { ...(c.ajustes || {}), [anio]: { ingresos: num(f.ingresos), consig: num(f.consig), compras: num(f.compras), tc: num(f.tc), patri: num(f.patri) } },
     activos: { ...(c.activos || {}), [anio]: bienes.filter(b => b.nombre && num(b.valor)).map(b => ({ nombre: b.nombre, valor: num(b.valor) })) },
   }))
@@ -275,6 +308,7 @@ function DatosFiscales({ anio, cfg, uvt, activos, ajustes, saldosCuentas, esActu
         {campo('poliza_anual', 'Póliza o prepagada de salud en el año ($)', '1608117')}
         <label style={{ display:'flex', gap:8, alignItems:'center', fontSize:13, color:'var(--text2)', marginTop:18 }}><input id="fis-ss" type="checkbox" checked={f.aporta_ss} onChange={set('aporta_ss')} /> Pago salud y pensión como independiente</label>
         {campo('uvt', `UVT ${anio} (si cambia)`, String(UVT_BASE[anio] || ''))}
+        {campo('cedula', 'Tu cédula (para revisar que las facturas estén a tu nombre)', '')}
       </div>
 
       <div style={{ fontSize:12.5, fontWeight:700, color:'var(--text)', margin:'14px 0 2px' }}>Lo que no anotas en la app (se suma a cada tope)</div>
@@ -290,4 +324,5 @@ function DatosFiscales({ anio, cfg, uvt, activos, ajustes, saldosCuentas, esActu
     </div>
   )
 }
+
 
