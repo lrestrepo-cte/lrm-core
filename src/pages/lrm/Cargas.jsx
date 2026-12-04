@@ -62,6 +62,9 @@ export default function Cargas() {
   const [avisar, setAvisar] = useState(null)            // { carga, etapa } para mandar el aviso al cliente
   const [relacion, setRelacion] = useState(null)        // ids de cargas con que arranca la relación de carga
   const [verCbm, setVerCbm] = useState(false)           // pasar cargas guardadas a costo por CBM
+  const [prealertas, setPrealertas] = useState(null)    // avisos de compra de los clientes (null = falta el SQL 35)
+  const [verPre, setVerPre] = useState(false)
+  const [preInicial, setPreInicial] = useState(null)    // prealerta con la que arranca un recibo nuevo
 
   const cargar = async () => {
     const [ca, bo, cl] = await Promise.all([
@@ -76,6 +79,8 @@ export default function Cargas() {
       bods = data || []
     }
     setCargas(ca.data || []); setBodegas(bods); setClientes(cl.data || []); setCargando(false)
+    const pr = await supabase.from('lrm_prealertas').select('*').eq('estado', 'pendiente').order('created_at')
+    setPrealertas(pr.error ? null : pr.data || [])
   }
   useEffect(() => { cargar() }, [])
 
@@ -120,6 +125,7 @@ export default function Cargas() {
           <button onClick={() => setVerBodegas(true)} className="btn" style={{ fontSize:11 }}>⚙ Bodegas</button>
         </div>
         <div style={{ display:'flex', gap:8 }}>
+          {prealertas && <button id="btn-prealertas" onClick={() => setVerPre(true)} className={prealertas.length ? 'btn-gold' : 'btn'} style={{ padding:'9px 14px' }}>📬 Prealertas{prealertas.length ? ` (${prealertas.length})` : ''}</button>}
           <button id="btn-cbm" onClick={() => setVerCbm(true)} className="btn" style={{ padding:'9px 14px' }}>📦 Costo por CBM</button>
           <button id="btn-relacion" onClick={() => setRelacion([])} className="btn" style={{ padding:'9px 14px' }}>📋 Relación de recibidos</button>
           <button onClick={() => setNuevo(true)} className="btn-gold" style={{ padding:'9px 18px' }}>+ Recibo de bodega</button>
@@ -187,7 +193,8 @@ export default function Cargas() {
         </div>
       )}
 
-      {nuevo && <ModalRecibo bodegas={bodegas.filter(b => b.activa)} clientes={clientes} onCerrar={() => setNuevo(false)} onGuardado={() => { setNuevo(false); cargar() }} />}
+      {nuevo && <ModalRecibo bodegas={bodegas.filter(b => b.activa)} clientes={clientes} prealertas={prealertas || []} preInicial={preInicial} onCerrar={() => { setNuevo(false); setPreInicial(null) }} onGuardado={() => { setNuevo(false); setPreInicial(null); cargar() }} />}
+      {verPre && <ModalPrealertas lista={prealertas || []} clientes={clientes} onCerrar={() => setVerPre(false)} onCambio={cargar} onRecibir={x => { setVerPre(false); setPreInicial(x); setNuevo(true) }} />}
       {detalle && <ModalDetalle carga={detalle} cliente={nombreCliente(detalle.cliente_id)} clienteFicha={clientes.find(x => x.id === detalle.cliente_id)} bodega={bodegas.find(b => b.id === detalle.bodega_id)}
         onAvanzar={avanzar} onAvisar={(c) => { setDetalle(null); setAvisar({ carga:c, etapa:c.etapa }) }} onRelacion={(c) => { setDetalle(null); setRelacion([c.id]) }} onCerrar={() => setDetalle(null)} onCambio={() => { setDetalle(null); cargar() }} />}
       {verCbm && <ModalCostoCBM cargas={cargas} bodegas={bodegas} clientes={clientes} bodegaInicial={filtroBodega} onCerrar={() => setVerCbm(false)} onGuardado={() => { setVerCbm(false); cargar() }} />}
@@ -255,10 +262,77 @@ export function leerBloqueRecibo(texto) {
   }
 }
 
+// ── Prealertas: las compras que un cliente te avisa (te manda la guía por WhatsApp y tú la anotas aquí) ──
+const TIENDAS_PRE = ['Amazon', 'eBay', 'Walmart', 'Best Buy', 'Apple', 'Shein', 'Temu', 'Otra']
+const textoPrealerta = x => [x.tienda, x.tracking ? `tracking ${x.tracking}` : null, x.valor_usd ? `US$${fmt(x.valor_usd, 2)}` : null].filter(Boolean).join(' · ')
+function ModalPrealertas({ lista, clientes, onCerrar, onCambio, onRecibir }) {
+  const vacio = { cliente_id:'', tienda:'Amazon', tracking:'', descripcion:'', categoria:'', unidades:'', valor_usd:'', notas:'' }
+  const [nueva, setNueva] = useState(null)
+  const [error, setError] = useState('')
+  const setN = k => e => setNueva(p => ({ ...p, [k]: e.target.value }))
+  const guardar = async () => {
+    if (!nueva.cliente_id) return setError('Elige el cliente.')
+    if (!nueva.descripcion.trim() && !nueva.tracking.trim()) return setError('Pon la guía (tracking) o qué es.')
+    const { error: e } = await supabase.from('lrm_prealertas').insert({
+      cliente_id: nueva.cliente_id, tienda: nueva.tienda || null, tracking: nueva.tracking.replace(/\s/g, '').toUpperCase() || null,
+      descripcion: nueva.descripcion.trim() || 'Compra ' + (nueva.tienda || ''), categoria: nueva.categoria || null,
+      unidades: n2(nueva.unidades) || null, valor_usd: n2(nueva.valor_usd) || null, notas: nueva.notas || null,
+    })
+    if (e) return setError('No se pudo guardar: ' + e.message)
+    setNueva(null); setError(''); onCambio()
+  }
+  const nombre = id => clientes.find(c => c.id === id)?.nombre || '—'
+  const casillero = id => clientes.find(c => c.id === id)?.casillero
+  const cancelar = async x => { await supabase.from('lrm_prealertas').update({ estado:'cancelada' }).eq('id', x.id); onCambio() }
+  const dias = iso => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
+  return (
+    <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, padding:12 }}>
+      <div style={{ background:'var(--bg2)', borderRadius:16, padding:22, width:'100%', maxWidth:720, border:'1px solid var(--gold-border)', maxHeight:'94vh', overflowY:'auto' }}>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10 }}>
+          <div style={{ fontSize:18, fontWeight:800, color:'var(--text)' }}>📬 Prealertas</div>
+          {!nueva && <button id="pre-nueva" onClick={() => setNueva(vacio)} className="btn-gold" style={{ width:'auto', fontSize:12, padding:'6px 14px' }}>+ Anotar guía</button>}
+        </div>
+        <div style={{ fontSize:12, color:'var(--text3)', marginBottom:14 }}>Cuando un cliente te mande la guía de su compra, anótala aquí. Al llegar a bodega dale <b>Llegó → recibo</b> y se abre el recibo con todo lleno.</div>
+        {nueva && (
+          <div id="pre-form" style={{ padding:'12px 14px', borderRadius:10, background:'var(--bg4)', marginBottom:14 }}>
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap:10 }}>
+              <div><Etiqueta>Cliente</Etiqueta><select id="pre-cliente" value={nueva.cliente_id} onChange={e => { const c = clientes.find(x => x.id === e.target.value); setNueva(p => ({ ...p, cliente_id: e.target.value, categoria: p.categoria || nichoPrincipal(c, NICHOS_LRM) || '' })) }} style={iStyle}><option value="">Elegir…</option>{clientes.map(c => <option key={c.id} value={c.id}>{c.nombre}{c.casillero ? ` · ${c.casillero}` : ''}</option>)}</select></div>
+              <div><Etiqueta>Guía / tracking</Etiqueta><input id="pre-tracking" value={nueva.tracking} onChange={setN('tracking')} placeholder="1Z999AA1… / TBA…" style={iStyle} /></div>
+              <div><Etiqueta>Tienda</Etiqueta><select id="pre-tienda" value={nueva.tienda} onChange={setN('tienda')} style={iStyle}>{TIENDAS_PRE.map(t => <option key={t}>{t}</option>)}</select></div>
+              <div><Etiqueta>Qué es</Etiqueta><input id="pre-descripcion" value={nueva.descripcion} onChange={setN('descripcion')} placeholder="2 iPhone 16 Pro" style={iStyle} /></div>
+              <div><Etiqueta>Categoría</Etiqueta><select id="pre-categoria" value={nueva.categoria} onChange={setN('categoria')} style={iStyle}><option value="">—</option>{NICHOS_LRM.map(n => <option key={n}>{n}</option>)}</select></div>
+              <div><Etiqueta>Unidades</Etiqueta><input id="pre-unidades" inputMode="numeric" value={nueva.unidades} onChange={setN('unidades')} style={iStyle} /></div>
+              <div><Etiqueta>Valor (US$)</Etiqueta><input id="pre-valor" inputMode="decimal" value={nueva.valor_usd} onChange={setN('valor_usd')} style={iStyle} /></div>
+              <div><Etiqueta>Nota</Etiqueta><input id="pre-notas" value={nueva.notas} onChange={setN('notas')} placeholder="Llega el martes" style={iStyle} /></div>
+            </div>
+            {error && <div style={{ fontSize:12, color:'var(--red)', marginTop:8 }}>{error}</div>}
+            <div style={{ display:'flex', gap:8, marginTop:10 }}>
+              <button id="pre-guardar" onClick={guardar} className="btn-green" style={{ flex:1 }}>Guardar prealerta</button>
+              <button onClick={() => { setNueva(null); setError('') }} className="btn">Cancelar</button>
+            </div>
+          </div>
+        )}
+        {lista.length === 0 ? <Vacio>No hay guías pendientes por llegar.</Vacio> : lista.map(x => (
+          <div key={x.id} className="pre-fila" style={{ padding:'10px 0', borderTop:'1px solid var(--border)', display:'flex', gap:10, alignItems:'center', flexWrap:'wrap' }}>
+            <div style={{ flex:1, minWidth:220 }}>
+              <div style={{ fontSize:13.5, fontWeight:700, color:'var(--text)' }}>{x.descripcion}</div>
+              <div style={{ fontSize:11.5, color:'var(--text3)' }}>{nombre(x.cliente_id)}{casillero(x.cliente_id) ? ` · ${casillero(x.cliente_id)}` : ''} · {[x.tienda, x.tracking, x.categoria, x.unidades ? `${fmt(x.unidades, 0)} u` : null, x.valor_usd ? `US$${fmt(x.valor_usd, 2)}` : null].filter(Boolean).join(' · ')}</div>
+              <div style={{ fontSize:11, color: dias(x.created_at) > 10 ? '#E8A23A' : 'var(--text4)' }}>Anotada {fechaCorta(String(x.created_at).slice(0, 10))}{dias(x.created_at) > 10 ? ` · hace ${dias(x.created_at)} días, revisa con la bodega` : ''}{x.notas ? ` · ${x.notas}` : ''}</div>
+            </div>
+            <button onClick={() => onRecibir(x)} className="btn-green" style={{ width:'auto', fontSize:12, padding:'6px 12px' }}>Llegó → recibo</button>
+            <button onClick={() => cancelar(x)} className="btn" style={{ width:'auto', fontSize:11, padding:'6px 10px' }}>Cancelar</button>
+          </div>
+        ))}
+        <button onClick={onCerrar} className="btn" style={{ marginTop:14 }}>Cerrar</button>
+      </div>
+    </div>
+  )
+}
+
 // ── Nuevo recibo de bodega ─────────────────────────────────────────────────
 const PIEZA_VACIA = { cantidad:'1', tipo:'CART', largo:'', ancho:'', alto:'', peso_lb:'' }
 
-function ModalRecibo({ bodegas: bodegasIniciales, clientes: clientesIniciales, onCerrar, onGuardado }) {
+function ModalRecibo({ bodegas: bodegasIniciales, clientes: clientesIniciales, prealertas = [], preInicial = null, onCerrar, onGuardado }) {
   const [bodegas, setBodegas] = useState(bodegasIniciales)
   const [nuevaBod, setNuevaBod] = useState(null)          // { nombre, operador, usd, aiu } mientras se crea una bodega aquí
   const [clientes, setClientes] = useState(clientesIniciales)
@@ -269,7 +343,21 @@ function ModalRecibo({ bodegas: bodegasIniciales, clientes: clientesIniciales, o
     aiu_lb_pieza: String(bodegas[0]?.aiu_lb_pieza ?? 2), trm:'',
     costo_valor:'', costo_moneda:'USD', costo_unidad:'kg',
     cobro_por:'kg', unidades:'', tarifa_cliente:'', notas:'',
+    ...(preInicial && { cliente_id: preInicial.cliente_id, descripcion: preInicial.descripcion || '', categoria: preInicial.categoria || 'Perfumes',
+      unidades: preInicial.unidades ? String(preInicial.unidades) : '', notas: textoPrealerta(preInicial) }),
   })
+  const [usadas, setUsadas] = useState(preInicial ? [preInicial.id] : [])   // prealertas que trae este recibo
+  const preDelCliente = prealertas.filter(x => x.cliente_id === f.cliente_id)
+  const usarPrealerta = x => {
+    if (usadas.includes(x.id)) return setUsadas(u => u.filter(i => i !== x.id))
+    setUsadas(u => [...u, x.id])
+    setF(p => ({ ...p,
+      descripcion: p.descripcion ? p.descripcion : (x.descripcion || ''),
+      categoria: x.categoria && NICHOS_LRM.includes(x.categoria) && !usadas.length ? x.categoria : p.categoria,
+      unidades: x.unidades ? String((n2(p.unidades) || 0) + n2(x.unidades)) : p.unidades,
+      notas: [p.notas, textoPrealerta(x)].filter(Boolean).join(' · '),
+    }))
+  }
   const { escaleras, costos, listo: tarifasListas } = useTarifas()
   const [tarifaAuto, setTarifaAuto] = useState(true)     // la tarifa al cliente la pone la escalera hasta que la cambies a mano
   const [costoAuto, setCostoAuto] = useState(true)
@@ -402,6 +490,7 @@ function ModalRecibo({ bodegas: bodegasIniciales, clientes: clientesIniciales, o
       peso_lb: n2(p.peso_lb), pies3: Math.round(pies3Pieza(p) * 1000) / 1000,
     })))
     await supabase.from('lrm_carga_eventos').insert({ carga_id: carga.id, etapa:'bodega', nota:`Recibida en ${bodega?.nombre || 'bodega'}` })
+    if (usadas.length) await supabase.from('lrm_prealertas').update({ estado:'recibida', carga_id: carga.id, recibida_at: new Date().toISOString() }).in('id', usadas)
 
     // Pasa a Caja: cuenta de cobro al cliente y factura del proveedor
     if (pasarACaja && (cobro > 0 || costo > 0)) {
@@ -482,6 +571,16 @@ function ModalRecibo({ bodegas: bodegasIniciales, clientes: clientesIniciales, o
             <div style={{ fontSize:10, marginTop:3, color: f.cliente_id ? 'var(--green)' : '#E8A23A' }}>
               {f.cliente_id ? '✓ A este cliente le sale la cuenta de cobro y los avisos.' : 'Elige quién te paga (ej. Andrés Restrepo) o créalo con + Nuevo.'}
             </div>
+            {preDelCliente.length > 0 && (
+              <div id="wr-prealertas" style={{ marginTop:6, padding:'8px 10px', borderRadius:8, background:'rgba(201,168,76,0.08)', border:'1px solid var(--gold-border)' }}>
+                <div style={{ fontSize:11, color:'var(--gold)', fontWeight:700, marginBottom:4 }}>📬 Tiene {preDelCliente.length === 1 ? 'una guía anotada' : `${preDelCliente.length} guías anotadas`} · toca las que llegaron en este recibo</div>
+                {preDelCliente.map(x => (
+                  <button key={x.id} type="button" className={usadas.includes(x.id) ? 'btn-gold' : 'btn'} onClick={() => usarPrealerta(x)} style={{ display:'block', width:'100%', textAlign:'left', fontSize:11, padding:'5px 8px', marginTop:4 }}>
+                    {usadas.includes(x.id) ? '✓ ' : ''}{x.descripcion}{x.tracking ? ` · ${x.tracking}` : ''}{x.tienda ? ` · ${x.tienda}` : ''}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div><Etiqueta>Remitente (Received from)</Etiqueta><input id="wr-remitente" value={f.remitente} onChange={set('remitente')} placeholder="ORIENTAL AROMA PERFUMERIA" style={iStyle} /></div>
           <div><Etiqueta>Consignatario (Received for)</Etiqueta><input value={f.consignatario} onChange={set('consignatario')} placeholder="SPC SERVICIOS LOGISTICOS SAS" style={iStyle} /></div>
