@@ -119,6 +119,34 @@ function generarTablaAmortizacion({ capital, tasaInteres, fechaDesembolso, fecha
 // La cuota administrativa (papelería, gestión) se descuenta al entregar la plata: el cliente recibe
 // el neto, pero debe el capital completo. Ejemplo: 500.000 con 10% → recibe 450.000 y paga sobre 500.000.
 const COMISION_DEF = 10
+// Redondear la cuota hacia abajo (a $1.000, $5.000 o $10.000): el capital no cambia, lo que baja es el interés.
+// Ej: cuota de 70.577 con capital 44.444 → 70.000 (interés 25.556). Nunca baja del capital.
+const REDONDEOS = [{ v:0, l:'Exacta' }, { v:1000, l:'$1.000' }, { v:5000, l:'$5.000' }, { v:10000, l:'$10.000' }]
+function redondearCuotas(tabla, paso) {
+  const p = Number(paso) || 0
+  if (!p) return tabla
+  return tabla.map(c => {
+    const cuota = Math.max(c.capital, Math.floor(c.cuota_total / p) * p)
+    return { ...c, interes: cuota - c.capital, cuota_total: cuota }
+  })
+}
+// Chips para elegir el redondeo
+function ElegirRedondeo({ valor, onCambio, tabla }) {
+  const base = tabla?.length ? tabla[0].cuota_total : 0
+  return (
+    <div style={{ marginBottom:12 }}>
+      <div style={{ fontSize:11, color:'var(--text3)', marginBottom:6 }}>Redondear la cuota hacia abajo (baja el interés)</div>
+      <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+        {REDONDEOS.map(r => (
+          <div key={r.v} className="inv-redondeo" data-v={r.v} onClick={() => onCambio(String(r.v))} style={{ padding:'5px 10px', borderRadius:7, cursor:'pointer', fontSize:10, fontWeight:600,
+            background: String(valor) === String(r.v) ? 'var(--gold-dim)' : 'rgba(255,255,255,0.04)', border:`1px solid ${String(valor) === String(r.v) ? 'var(--gold-border)' : 'var(--border)'}`,
+            color: String(valor) === String(r.v) ? 'var(--gold)' : 'var(--text3)' }}>{r.l}{r.v && base ? ` → ${cop(Math.floor(base / r.v) * r.v)}` : ''}</div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function desembolsoNeto(capital, comisionPct) {
   const comision = Math.round((Number(capital) || 0) * (Number(comisionPct) || 0) / 100)
   return { comision, neto: (Number(capital) || 0) - comision }
@@ -218,7 +246,7 @@ function TabPrestamos() {
   const [filtroEstado, setFiltroEstado] = useState('todos')
   const [form, setForm] = useState({
     cliente_nombre:'', cliente_telefono:'', cliente_cedula:'', cliente_direccion:'',
-    capital:'', metodo:'gota_a_gota', tasa_interes:'20', frecuencia_dias:1, comision_pct: String(COMISION_DEF),
+    capital:'', metodo:'gota_a_gota', tasa_interes:'20', frecuencia_dias:1, comision_pct: String(COMISION_DEF), redondeo:'0',
     fecha_desembolso: new Date().toISOString().split('T')[0],
     fecha_limite: '', notas:'',
   })
@@ -248,7 +276,7 @@ function TabPrestamos() {
     const capital = parseInt(form.capital)
     const tasa = parseFloat(form.tasa_interes)
     const frecDias = parseInt(form.frecuencia_dias)
-    const tabla = generarTablaAmortizacion({ capital, tasaInteres:tasa, fechaDesembolso:form.fecha_desembolso, fechaLimite:form.fecha_limite, frecuenciaDias:frecDias, metodo:form.metodo })
+    const tabla = redondearCuotas(generarTablaAmortizacion({ capital, tasaInteres:tasa, fechaDesembolso:form.fecha_desembolso, fechaLimite:form.fecha_limite, frecuenciaDias:frecDias, metodo:form.metodo }), form.redondeo)
     const { comision, neto } = desembolsoNeto(capital, form.comision_pct)
     const { data: prestamo, error } = await supabase.from('inv_prestamos').insert({
       comision_pct: Number(form.comision_pct) || 0, comision, desembolso_neto: neto,
@@ -261,7 +289,7 @@ function TabPrestamos() {
     if (error || !prestamo) { alert('Error: '+(error?.message||'desconocido')); return }
     const cuotasInsert = tabla.map(c => ({ ...c, prestamo_id: prestamo.id }))
     await supabase.from('inv_cuotas').insert(cuotasInsert)
-    setForm({ cliente_nombre:'', cliente_telefono:'', cliente_cedula:'', cliente_direccion:'', capital:'', metodo:'gota_a_gota', tasa_interes:'20', frecuencia_dias:1, comision_pct:String(COMISION_DEF), fecha_desembolso:new Date().toISOString().split('T')[0], fecha_limite:'', notas:'' })
+    setForm({ cliente_nombre:'', cliente_telefono:'', cliente_cedula:'', cliente_direccion:'', capital:'', metodo:'gota_a_gota', tasa_interes:'20', frecuencia_dias:1, comision_pct:String(COMISION_DEF), redondeo:'0', fecha_desembolso:new Date().toISOString().split('T')[0], fecha_limite:'', notas:'' })
     setModal(false); cargar()
   }
   const registrarPago = async (prestamoId, cuota, montoParam) => {
@@ -439,8 +467,13 @@ function TabPrestamos() {
             </div>
             {Number(form.capital) > 0 && form.fecha_limite && (() => {
               const capital = parseInt(form.capital), { comision, neto } = desembolsoNeto(capital, form.comision_pct)
-              const tabla = generarTablaAmortizacion({ capital, tasaInteres:parseFloat(form.tasa_interes)||0, fechaDesembolso:form.fecha_desembolso, fechaLimite:form.fecha_limite, frecuenciaDias:parseInt(form.frecuencia_dias)||1, metodo:form.metodo })
-              return <CostoReal neto={neto} comision={comision} cuotas={tabla} fechaDesembolso={form.fecha_desembolso} />
+              const exacta = generarTablaAmortizacion({ capital, tasaInteres:parseFloat(form.tasa_interes)||0, fechaDesembolso:form.fecha_desembolso, fechaLimite:form.fecha_limite, frecuenciaDias:parseInt(form.frecuencia_dias)||1, metodo:form.metodo })
+              const tabla = redondearCuotas(exacta, form.redondeo)
+              return <>
+                <ElegirRedondeo valor={form.redondeo} onCambio={v => setForm(p => ({ ...p, redondeo: v }))} tabla={exacta} />
+                <CostoReal neto={neto} comision={comision} cuotas={tabla} fechaDesembolso={form.fecha_desembolso} />
+                <div style={{ fontSize:11.5, color:'var(--text3)', marginBottom:12 }}>{tabla.length} cuotas de <b style={{ color:'var(--text)' }}>{cop(tabla[0]?.cuota_total || 0)}</b> · interés total {cop(tabla.reduce((s, c) => s + c.interes, 0))}</div>
+              </>
             })()}
             <div style={{ marginBottom:12 }}>
               <div style={{ fontSize:11, color:'var(--text3)', marginBottom:6 }}>Frecuencia de cobro — cada cuántos días (libre)</div>
@@ -473,7 +506,7 @@ function TabPrestamos() {
 function TabSimulador() {
   const [form, setForm] = useState({
     cliente_nombre:'', cliente_telefono:'', capital:'', metodo:'gota_a_gota',
-    tasa_interes:'20', frecuencia_dias:1, comision_pct: String(COMISION_DEF),
+    tasa_interes:'20', frecuencia_dias:1, comision_pct: String(COMISION_DEF), redondeo:'0',
     fecha_simulacion: new Date().toISOString().split('T')[0],
     fecha_limite: '',
   })
@@ -483,7 +516,8 @@ function TabSimulador() {
   const [convirtiendo, setConvirtiendo] = useState(false)
   const [convertido, setConvertido] = useState(false)
   const [urlCalendario, setUrlCalendario] = useState(null)
-  const simular = () => {
+  const [exactas, setExactas] = useState([])
+  const simular = (redondeo = form.redondeo) => {
     const capital = parseInt(form.capital) || 0
     if (!capital || !form.fecha_limite) return
     const tabla = generarTablaAmortizacion({
@@ -491,7 +525,8 @@ function TabSimulador() {
       fechaDesembolso: form.fecha_simulacion, fechaLimite: form.fecha_limite,
       frecuenciaDias: parseInt(form.frecuencia_dias), metodo: form.metodo,
     })
-    setCuotas(tabla)
+    setExactas(tabla)
+    setCuotas(redondearCuotas(tabla, redondeo))
     setSimulado(true)
     setSimulacionGuardadaId(null)
     setConvertido(false)
@@ -598,10 +633,11 @@ function TabSimulador() {
             ))}
           </div>
         </div>
-        <button onClick={simular} disabled={!form.capital||!form.fecha_limite} className="btn-gold" style={{ width:'100%' }}>📊 Simular</button>
+        <button onClick={() => simular()} disabled={!form.capital||!form.fecha_limite} className="btn-gold" style={{ width:'100%' }}>📊 Simular</button>
       </div>
       {simulado && (
         <div className="panel" style={{ border:'1px solid var(--gold-border)', marginBottom:16 }}>
+          {!convertido && <ElegirRedondeo valor={form.redondeo} onCambio={v => { setForm(p => ({ ...p, redondeo: v })); simular(v) }} tabla={exactas} />}
           <CostoReal neto={neto} comision={comision} cuotas={cuotas} fechaDesembolso={form.fecha_simulacion} />
           <div className="grid-3" style={{ gap:10, marginBottom:14 }}>
             <div className="kpi-card" style={{ padding:'10px 12px' }}><div className="kpi-label" style={{ fontSize:9 }}>Total a pagar</div><div style={{ fontSize:16, fontWeight:800, color:'var(--text)' }}>{cop(totalCuotas)}</div></div>
