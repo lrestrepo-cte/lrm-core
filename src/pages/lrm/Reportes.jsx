@@ -3,10 +3,11 @@
 // Lo movido, lo facturado y lo ganado por línea (cargas, consolidados, servicios), mejores clientes,
 // rentabilidad por ruta, comparación con el mes anterior, últimos 6 meses y avance de las metas.
 // Lee: lrm_movimientos, lrm_cargas, lrm_consolidados, lrm_consolidado_items, lrm_servicios, lrm_servicio_lineas, lrm_clientes, lrm_ajustes
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { hoyISO } from './LRMClientes'
 import { useDatosLRM, logoDocumentoHTML } from './datosLRM'
+import Meta2027 from './Meta2027'
 
 const cop = n => (n < 0 ? '−' : '') + '$' + Math.round(Math.abs(n || 0)).toLocaleString('es-CO')
 const millones = n => (n < 0 ? '−' : '') + '$' + (Math.abs(n || 0) / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 }) + ' M'
@@ -109,19 +110,23 @@ export default function Reportes() {
   const [mes, setMes] = useState(hoyISO().slice(0, 7))
   const [metas, setMetas] = useState(META_VACIA)
   const [editMetas, setEditMetas] = useState(false)
+  const [cfg27, setCfg27] = useState(null)
   useEffect(() => {
     (async () => {
       const q = (t, sel = '*') => supabase.from(t).select(sel).then(r => r.error ? [] : r.data || [])
       const [movs, cargas, consolidados, items, servicios, lineasSrv, clientes, aj] = await Promise.all([
-        q('lrm_movimientos'), q('lrm_cargas', 'id,cliente_id,fecha_recibo,peso_kg,peso_cobrable_kg,origen,guia'), q('lrm_consolidados'), q('lrm_consolidado_items', 'id,consolidado_id,cliente_id,cbm,estado'),
-        q('lrm_servicios'), q('lrm_servicio_lineas', 'servicio_id,cantidad,precio,costo'), q('lrm_clientes', 'id,nombre,created_at,estado'), q('lrm_ajustes'),
+        q('lrm_movimientos'), q('lrm_cargas', 'id,cliente_id,fecha_recibo,peso_kg,peso_cobrable_kg,origen,guia,categoria,unidades,piezas,libras'), q('lrm_consolidados'), q('lrm_consolidado_items', 'id,consolidado_id,cliente_id,cbm,estado'),
+        q('lrm_servicios'), q('lrm_servicio_lineas', 'servicio_id,cantidad,precio,costo'), q('lrm_clientes', 'id,nombre,created_at,estado,nicho'), q('lrm_ajustes'),
       ])
+      const m27 = aj.find(a => a.clave === 'meta_2027')
+      try { setCfg27(m27 ? JSON.parse(m27.valor) : {}) } catch { setCfg27({}) }
       setB({ movs, cargas, consolidados, items, servicios, lineasSrv, clientes })
       const m = aj.find(a => a.clave === 'metas'), vieja = aj.find(a => a.clave === 'meta_mensual')
       try { setMetas({ ...META_VACIA, ...(m ? JSON.parse(m.valor) : {}), ...(!m && vieja ? { utilidad: vieja.valor } : {}) }) } catch {}
     })()
   }, [])
   const R = useMemo(() => B && calcularMes(mes, B), [B, mes])
+  const utilidadDe = useCallback(m => B ? calcularMes(m, B).utilidad : 0, [B])
   const A = useMemo(() => B && calcularMes(mesAntes(mes), B), [B, mes])
   const seis = useMemo(() => B ? [5, 4, 3, 2, 1, 0].map(k => { const m = mesAntes(mes, k), r = calcularMes(m, B); return { m, facturado: r.facturado, utilidad: r.utilidad } }) : [], [B, mes])
   const meses = useMemo(() => { const set = new Set([hoyISO().slice(0, 7), ...(B?.movs || []).map(m => (m.fecha || '').slice(0, 7)).filter(Boolean)]); return [...set].sort().reverse() }, [B])
@@ -254,6 +259,8 @@ export default function Reportes() {
           </div>
         )}
       </Bloque>
+
+      {cfg27 && <Meta2027 B={B} mes={mes} cfgGuardada={cfg27} utilidadDe={utilidadDe} />}
 
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(380px, 100%), 1fr))', gap:14 }}>
         <Bloque t="MEJORES CLIENTES" extra={<span style={{ fontSize:11, color:'var(--text3)' }}>por facturación</span>}>

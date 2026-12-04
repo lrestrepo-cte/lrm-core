@@ -1,6 +1,8 @@
 // @ts-nocheck
 // LRM Trade Consulting · Cotizador con escalera de valor
-// Pones cantidad y categoría → escalón que aplica, precio al cliente, tu costo y tu margen.
+// Pones cantidad y categoría → escalón que aplica y precio al cliente. Tu costo y tu margen son internos:
+// quedan escondidos y se abren con "Ver mi margen". Si la bodega te cobra por CBM, el costo es un estimado
+// con tu densidad promedio (kg por CBM); el real sale cuando llega el recibo a Cargas.
 // Precios y costos salen de Tarifas: escalera propia del cliente o la general, y tu costo de la tabla maestra.
 // Cada cotización se guarda en lrm_cotizaciones (SQL 08) y se manda por WhatsApp.
 import { useEffect, useMemo, useState } from 'react'
@@ -16,6 +18,9 @@ const cop = n => '$' + Math.round(Math.abs(n || 0)).toLocaleString('es-CO')
 const n2 = v => { let t = String(v ?? '').trim(); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); return Number(t) || 0 }
 const fmt = (v, d = 1) => Number(v || 0).toLocaleString('es-CO', { maximumFractionDigits: d })
 const AIU_LB_CAJA = 2                       // AIU interno de perfumes (lb por caja)
+const DENSIDAD_BASE = 330                   // kg por CBM de una carga típica de perfumes (634 kg en 1,915 m³)
+const leer = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v } catch { return d } }
+const guardarLocal = (k, v) => { try { localStorage.setItem(k, v) } catch {} }
 
 const UNIDAD = UNIDADES
 const iStyle = { width:'100%', padding:'9px 12px', borderRadius:8, background:'rgba(255,255,255,0.06)', border:'1px solid var(--border)', color:'var(--text)', fontSize:13, fontFamily:'inherit', outline:'none', marginTop:4 }
@@ -32,6 +37,9 @@ export default function Cotizador() {
   const [historial, setHistorial] = useState([])
   const [faltaTabla, setFaltaTabla] = useState(false)
   const [estado, setEstado] = useState('')
+  const [interno, setInterno] = useState(() => leer('lrm_cot_interno', '0') === '1')
+  const [densidad, setDensidad] = useState(() => leer('lrm_cot_densidad', String(DENSIDAD_BASE)))
+  const verInterno = v => { setInterno(v); guardarLocal('lrm_cot_interno', v ? '1' : '0') }
   const [f, setF] = useState({ cliente_id:'', cliente_nombre:'', categoria:'Perfumes', bodega_id:'', origen:'Miami', modalidad:'Marítimo', cantidad:'', unidadPeso:'kg', cajas:'', trm:'', precioManual:'' })
   const set = k => e => setF(p => ({ ...p, [k]: e.target.value }))
 
@@ -71,7 +79,10 @@ export default function Cotizador() {
   const total = Math.round(cliente * precio)
   // Tu costo sobre la cantidad real, en la unidad en que te cobra la bodega
   const realKg = esc.unidad === 'kg' ? real : esc.unidad === 'lb' ? real * LB_A_KG : null
+  const porCbm = costoMaestro.unidad === 'cbm'
+  const m3Estimado = porCbm && realKg != null ? realKg / Math.max(n2(densidad), 1) : null
   const baseCosto = costoMaestro.unidad === 'unidad' ? (esc.unidad === 'unidad' ? real : null)
+    : porCbm ? m3Estimado
     : costoMaestro.unidad === 'kg' ? realKg : (realKg != null ? realKg / LB_A_KG : null)
   const costo = baseCosto == null ? 0 : Math.round(baseCosto * aCOP(costoMaestro.valor, costoMaestro.moneda))
   const costoSinUnidad = baseCosto == null && real > 0
@@ -129,7 +140,6 @@ export default function Cotizador() {
                 {NICHOS_LRM.map(n => <option key={n} value={n}>{n}{cli?.tarifas?.[n] ? ' (precio del cliente)' : escaleras[n] ? '' : ' (escalera general)'}</option>)}
               </select></div>
             <div><Etiqueta>Origen</Etiqueta><select value={f.origen} onChange={set('origen')} style={iStyle}>{['Miami','China','Panamá'].map(o => <option key={o}>{o}</option>)}</select></div>
-            {bodegas.length > 0 && <div><Etiqueta>Bodega (para tu costo)</Etiqueta><select value={f.bodega_id} onChange={set('bodega_id')} style={iStyle}><option value="">Cualquiera</option>{bodegas.map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}</select></div>}
             <div><Etiqueta>Modalidad</Etiqueta><select value={f.modalidad} onChange={set('modalidad')} style={iStyle}>{['Marítimo','Aéreo'].map(o => <option key={o}>{o}</option>)}</select></div>
           </div>
           <div className="grid-2" style={{ gap:10, marginBottom:10 }}>
@@ -165,17 +175,39 @@ export default function Cotizador() {
           </div>
 
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
-            {[['Al cliente', `${fmt(cliente)} ${UNIDAD[esc.unidad]}`, 'var(--text)'], ['Precio', `${cop(precio)} / ${esc.unidad === 'unidad' ? 'u' : UNIDAD[esc.unidad]}`, 'var(--text)'],
-              ['Total cliente', cop(total), 'var(--gold)'], ['Tu costo', cop(costo), 'var(--red)'],
-              ['Margen', cop(margen), margen >= 0 ? 'var(--green)' : 'var(--red)'], ['Margen %', total ? `${fmt(margen / total * 100)}%` : '—', 'var(--green)']].map(([l, v, c]) => (
+            {[['Al cliente', `${fmt(cliente)} ${UNIDAD[esc.unidad]}`, 'var(--text)'], ['Precio', `${cop(precio)} / ${esc.unidad === 'unidad' ? 'u' : UNIDAD[esc.unidad]}`, 'var(--text)']].map(([l, v, c]) => (
               <div key={l} style={{ padding:'8px 10px', borderRadius:8, background:'var(--bg4)' }}>
                 <div style={{ fontSize:10, color:'var(--text4)', textTransform:'uppercase', letterSpacing:1 }}>{l}</div>
                 <div style={{ fontSize:16, fontWeight:800, color:c }}>{v}</div>
               </div>
             ))}
+            <div style={{ gridColumn:'1 / -1', padding:'10px 12px', borderRadius:8, background:'var(--bg4)' }}>
+              <div style={{ fontSize:10, color:'var(--text4)', textTransform:'uppercase', letterSpacing:1 }}>Total cliente</div>
+              <div id="cot-total" style={{ fontSize:22, fontWeight:800, color:'var(--gold)' }}>{cop(total)}</div>
+            </div>
           </div>
-          {costoSinUnidad && <div style={{ fontSize:11, color:'#E8A23A', marginTop:8 }}>Tu costo de {f.categoria} está por {costoMaestro.unidad === 'unidad' ? 'unidad' : 'peso'} y aquí cotizas por {esc.unidad === 'unidad' ? 'unidades' : 'peso'}: revisa Tarifas → Mis costos.</div>}
-          {aiu > 0 && <div style={{ fontSize:11, color:'#E8A23A', marginTop:8 }}>Incluye AIU interno: {fmt(aiu)} {esc.unidad} ({f.cajas} cajas × 2 lb). No sale en el mensaje.</div>}
+
+          {/* Interno: lo que te cuesta y lo que te queda. No sale en el mensaje. */}
+          <button id="cot-interno" onClick={() => verInterno(!interno)} className="btn" style={{ width:'auto', fontSize:11.5, padding:'5px 12px', marginTop:10 }}>{interno ? '🔓 Ocultar mi margen' : '🔒 Ver mi margen (interno)'}</button>
+          {interno && (
+            <div id="cot-bloque-interno" style={{ marginTop:10, padding:'10px 12px', borderRadius:10, border:'1px dashed var(--border2)' }}>
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap:8, marginBottom:8 }}>
+                {bodegas.length > 0 && <div><Etiqueta>Bodega</Etiqueta><select value={f.bodega_id} onChange={set('bodega_id')} style={iStyle}><option value="">Cualquiera</option>{bodegas.map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}</select></div>}
+                {porCbm && <div><Etiqueta>Tu carga pesa (kg por CBM)</Etiqueta><input id="cot-densidad" inputMode="numeric" value={densidad} onChange={e => { setDensidad(e.target.value); guardarLocal('lrm_cot_densidad', e.target.value) }} style={iStyle} /></div>}
+              </div>
+              {porCbm && <div style={{ fontSize:11, color:'var(--text3)', marginBottom:8 }}>Te cobran {cop(aCOP(costoMaestro.valor, costoMaestro.moneda))} por CBM. Con {fmt(n2(densidad), 0)} kg por CBM, {fmt(realKg || 0)} kg serían unos <b style={{ color:'var(--text2)' }}>{fmt(m3Estimado || 0, 2)} m³</b>. Es un estimado: el costo real lo pone Cargas con las medidas del recibo.</div>}
+              <div style={{ display:'grid', gridTemplateColumns:'repeat(3, minmax(0, 1fr))', gap:8 }}>
+                {[[porCbm ? 'Tu costo (est.)' : 'Tu costo', cop(costo), 'var(--red)'], [porCbm ? 'Margen (est.)' : 'Margen', (margen < 0 ? '−' : '') + cop(margen), margen >= 0 ? 'var(--green)' : 'var(--red)'], ['Margen %', total ? `${fmt(margen / total * 100)}%` : '—', margen >= 0 ? 'var(--green)' : 'var(--red)']].map(([l, v, c]) => (
+                  <div key={l} style={{ padding:'7px 9px', borderRadius:8, background:'var(--bg4)' }}>
+                    <div style={{ fontSize:9.5, color:'var(--text4)', textTransform:'uppercase', letterSpacing:1 }}>{l}</div>
+                    <div style={{ fontSize:14, fontWeight:800, color:c }}>{v}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {interno && costoSinUnidad && <div style={{ fontSize:11, color:'#E8A23A', marginTop:8 }}>Tu costo de {f.categoria} está por {costoMaestro.unidad === 'unidad' ? 'unidad' : 'peso'} y aquí cotizas por {esc.unidad === 'unidad' ? 'unidades' : 'peso'}: revisa Tarifas → Mis costos.</div>}
+          {interno && aiu > 0 && <div style={{ fontSize:11, color:'#E8A23A', marginTop:8 }}>Incluye AIU interno: {fmt(aiu)} {esc.unidad} ({f.cajas} cajas × 2 lb). No sale en el mensaje.</div>}
           {bajoMinimo && <div style={{ fontSize:12, color:'var(--red)', marginTop:8 }}>Por debajo del mínimo: {fmt(esc.minimo, 0)} {UNIDAD[esc.unidad]}.</div>}
           {sig && cliente > 0 && !bajoMinimo && (
             <div style={{ fontSize:12, color:'var(--text2)', marginTop:8, padding:'8px 10px', borderRadius:8, background:'rgba(55,138,221,0.1)' }}>
@@ -206,7 +238,7 @@ export default function Cotizador() {
             <div key={c.id} style={{ display:'flex', alignItems:'center', gap:10, padding:'8px 0', borderBottom:'1px solid var(--border)', flexWrap:'wrap' }}>
               <div style={{ flex:1, minWidth:200, fontSize:12 }}>
                 <div style={{ color:'var(--text)', fontWeight:700 }}>#{c.numero} · {c.cliente_nombre || 'Sin nombre'}</div>
-                <div style={{ fontSize:11, color:'var(--text4)' }}>{fechaCorta(c.created_at?.slice(0, 10))} · {c.categoria} · {fmt(c.cantidad)} {UNIDAD[c.unidad] || c.unidad} × {cop(c.precio_unit)} · margen {cop(c.margen)}</div>
+                <div style={{ fontSize:11, color:'var(--text4)' }}>{fechaCorta(c.created_at?.slice(0, 10))} · {c.categoria} · {fmt(c.cantidad)} {UNIDAD[c.unidad] || c.unidad} × {cop(c.precio_unit)}{interno ? ` · margen ${cop(c.margen)}` : ''}</div>
               </div>
               <div style={{ fontSize:13, fontWeight:800, color:'var(--gold)' }}>{cop(c.total)}</div>
               <select value={c.estado} onChange={e => cambiarEstado(c, e.target.value)} style={{ ...iStyle, width:'auto', marginTop:0, padding:'5px 8px', fontSize:11, color: ESTADOS[c.estado]?.c }}>
