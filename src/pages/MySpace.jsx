@@ -12,6 +12,7 @@ import { RegistroRapido, useOrden, useCuentas } from './MySpace/Cuentas'
 import Negocios from './MySpace/Negocios'
 import Diario from './MySpace/Diario'
 import Espiritual, { useBiblia, siguienteDia } from './MySpace/Espiritual'
+import Fiscal from './MySpace/Fiscal'
 import { PLANES, fraseDelDia } from './MySpace/Planes'
 
 const AZUL = '#7B93FF'
@@ -24,6 +25,7 @@ const AREAS = [
   { id:'hoy',        nombre:'Matriz',       icono:'🧭' },
   { id:'dia',        nombre:'Mi día',       icono:'🕐' },
   { id:'plata',      nombre:'Plata',        icono:'💰' },
+  { id:'fiscal',     nombre:'Fiscal',       icono:'🧾' },
   { id:'habitos',    nombre:'Hábitos',      icono:'🔁' },
   { id:'estudios',   nombre:'Estudios',     icono:'🎓', fase:2, trae:'El camino al grado: materias que faltan, comparar seguir en Administración o pasarte a Negocios internacionales, semestre, entregas, notas y pagos.' },
   { id:'lucia',      nombre:'Lucía',        icono:'👧', fase:2, trae:'Colegio, salud, gastos, fechas importantes, llevarla y recogerla, y los momentos juntos. También tu gente: tus papás, tu hermano, Carlos.' },
@@ -384,6 +386,7 @@ export default function MySpace() {
 
       {area === 'hoy' && <Hoy irA={irA} />}
       {area === 'plata' && <Plata />}
+      {area === 'fiscal' && <Fiscal />}
       {area === 'habitos' && <Habitos irA={irA} />}
       {area === 'dia' && <MiDia />}
       {area === 'fitness' && <Coach />}
