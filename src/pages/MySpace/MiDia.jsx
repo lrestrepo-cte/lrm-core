@@ -130,8 +130,12 @@ export default function MiDia() {
     }
   }
   const descargar = async () => {
-    const f = await supabase.from('my_space_fijos').select('*')
-    const blob = new Blob([calendarioSemana(cfg, plan, f.data || [])], { type:'text/calendar;charset=utf-8' })
+    const [f, t, v] = await Promise.all([
+      supabase.from('my_space_fijos').select('*'),
+      supabase.from('my_space_cuentas').select('id,nombre,dia_corte,dia_pago,activa').eq('tipo', 'credito'),
+      supabase.from('my_space_vencimientos').select('*'),
+    ])
+    const blob = new Blob([calendarioSemana(cfg, plan, f.data || [], { tarjetas: t.error ? [] : t.data || [], vencimientos: v.error ? [] : v.data || [] })], { type:'text/calendar;charset=utf-8' })
     const url = URL.createObjectURL(blob), a = document.createElement('a')
     a.href = url; a.download = 'MySpace.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000)
     setAyuda(true)
@@ -164,7 +168,7 @@ export default function MiDia() {
 
       {ayuda && (
         <div className="panel" style={{ fontSize:13, color:'var(--text2)', lineHeight:1.6 }}>
-          <b style={{ color:'var(--text)' }}>Se descargó MySpace.ics</b> con tu semana: devocional, entreno, Lucía, fútbol, lectura, cierre del día, pantallas fuera y dormir, más tus pagos fijos. En el iPhone ábrelo y toca <b>Agregar todo</b>: cada uno suena a su hora. En Google Calendar: Configuración → Importar. Si cambias tu semana, borra los eventos viejos e impórtalo de nuevo.
+          <b style={{ color:'var(--text)' }}>Se descargó MySpace.ics</b> con tu semana: devocional, entreno, Lucía, fútbol, lectura, cierre del día, pantallas fuera y dormir, más tus pagos fijos, el pago y el corte de tus tarjetas y tus vencimientos (te avisa un día antes). En el iPhone ábrelo y toca <b>Agregar todo</b>: cada uno suena a su hora. En Google Calendar: Configuración → Importar. Si cambias tu semana, borra los eventos viejos e impórtalo de nuevo.
           <div><button type="button" className="btn" onClick={() => setAyuda(false)} style={{ width:'auto', marginTop:8 }}>Entendido</button></div>
         </div>
       )}

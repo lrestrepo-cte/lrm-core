@@ -101,7 +101,7 @@ export function ahoraEn(bloques, min = ahoraMin()) {
 
 // ─── Calendario (.ics) con la rutina de la semana y los pagos fijos ───────────
 const CLAVE = new Set(['devocional', 'entreno', 'lucia', 'lectura', 'cierre', 'pantallas', 'dormir'])
-export function calendarioSemana(cfg, coach, fijos = []) {
+export function calendarioSemana(cfg, coach, fijos = [], { tarjetas = [], vencimientos = [] } = {}) {
   const hoy = hoyISO(), ahora = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z'
   const esc = s => String(s || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n')
   const ev = []
@@ -119,5 +119,17 @@ export function calendarioSemana(cfg, coach, fijos = []) {
       `RRULE:FREQ=MONTHLY;BYMONTHDAY=${Number(d)}`, `SUMMARY:${esc('💳 Pagar ' + x.nombre + ' $' + Math.round(x.monto).toLocaleString('es-CO'))}`,
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc('Pagar ' + x.nombre)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'].join('\r\n'))
   })
+  // Tarjetas: aviso un día antes del pago y el día del corte. Vencimientos: aviso un día antes.
+  const mensual = (uid, dia, titulo, aviso, alarma) => {
+    const d = String(Math.min(28, dia)).padStart(2, '0')
+    ev.push(['BEGIN:VEVENT', `UID:${uid}@lrmcore`, `DTSTAMP:${ahora}`, `DTSTART:${hoy.slice(0, 7).replace('-', '')}${d}T090000`, 'DURATION:PT15M',
+      `RRULE:FREQ=MONTHLY;BYMONTHDAY=${Number(d)}`, `SUMMARY:${esc(titulo)}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(aviso)}`, `TRIGGER:${alarma}`, 'END:VALARM', 'END:VEVENT'].join('\r\n'))
+  }
+  tarjetas.filter(t => t.activa !== false).forEach(t => {
+    if (t.dia_pago) mensual(`tarjeta-pago-${t.id}`, t.dia_pago, `💳 Vence ${t.nombre}: paga el total`, `Mañana vence ${t.nombre}. Paga el total para no pagar intereses.`, '-P1D')
+    if (t.dia_corte) mensual(`tarjeta-corte-${t.id}`, t.dia_corte, `✂️ Corte ${t.nombre}`, `Hoy es el corte de ${t.nombre}: lo que compres desde mañana se paga en el siguiente extracto.`, 'PT0M')
+  })
+  vencimientos.filter(x => x.activo).forEach(x => mensual(`venc-${x.id}`, x.dia, `📌 ${x.nombre}${x.monto ? ' $' + Math.round(x.monto).toLocaleString('es-CO') : ''}`, `Mañana vence ${x.nombre}`, '-P1D'))
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LRM Corp//MySpace//ES', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:MySpace', ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n'
 }

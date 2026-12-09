@@ -9,6 +9,7 @@ import { useAjuste } from './MiDia'
 import { useCuentas, cop } from './Cuentas'
 import { esCredito } from './Finanzas'
 import { CargarFacturas, USOS } from './Facturas'
+import { Declaracion } from './Declaracion'
 
 const AZUL = '#7B93FF'
 const iStyle = { width:'100%', padding:'9px 11px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid var(--border)', color:'var(--text)', fontSize:15, fontFamily:'inherit', outline:'none', marginTop:5, boxSizing:'border-box' }
@@ -138,7 +139,9 @@ export default function Fiscal() {
     const fac = datos.facturas || []
     const facPor = k => sum(fac, x => (x.uso_fiscal || 'personal') === k)
     const facturas = datos.facturas ? { n: fac.length, total: sum(fac), iva: fac.reduce((s, x) => s + num(x.iva), 0), personal: facPor('personal'), negocio: facPor('negocio'), salud: facPor('salud') } : null
-    return { v, proy, frac, lrmCobros, lrmCostos, otrosIngresos, saldosCuentas, bienes, facturas }
+    const porFuente = {}
+    datos.ingresos.filter(x => !['inversiones', 'zabu', 'rv', 'bombas'].includes(x.fuente)).forEach(x => { porFuente[x.fuente || 'otro'] = (porFuente[x.fuente || 'otro'] || 0) + num(x.monto) })
+    return { v, proy, frac, lrmCobros, lrmCostos, otrosIngresos, saldosCuentas, bienes, facturas, porFuente }
   }, [datos, cuentas, saldo, ajustes, activos, anio])
 
   if (!R) return <div className="panel" style={{ fontSize:13, color:'var(--text3)' }}>Cargando tu año fiscal…</div>
@@ -221,6 +224,17 @@ export default function Fiscal() {
           )}
         {R.facturas?.n > 0 && <div style={{ fontSize:11, color:'var(--text4)', marginTop:8 }}>Los costos de LRM Trade con factura y la salud ya cuentan en el impuesto estimado. Lo personal suma al 1% de compras con factura electrónica.</div>}
       </div>
+
+      <Declaracion key={anio} anio={anio} uvt={uvt} uvtPresentacion={num(cfg.uvt?.[anio + 1]) || UVT_BASE[anio + 1] || uvt}
+        guardada={cfg.declaracion?.[anio]} poliza={polizaAnio}
+        desdeApp={{
+          ingresos: [
+            ...(R.lrmCobros ? [{ concepto:'LRM Trade Consulting · cobros a clientes', valor: Math.round(R.lrmCobros), cedula:'no_laboral' }] : []),
+            ...Object.entries(R.porFuente).map(([f, v]) => ({ concepto: `Plata · ${f}`, valor: Math.round(v), cedula: ['honorarios', 'freelance'].includes(f) ? 'trabajo' : 'no_laboral' })),
+          ],
+          costos: costosNegocio, comprasFE: R.facturas ? R.facturas.personal + R.facturas.salud : 0,
+        }}
+        onGuardar={v => actualizar(c => ({ declaracion: { ...(c.declaracion || {}), [anio]: v } }))} />
 
       {cargar && <CargarFacturas cedula={cfg.cedula} onCerrar={() => setCargar(false)} onGuardado={() => { setCargar(false); setRecarga(x => x + 1) }} />}
 

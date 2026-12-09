@@ -14,7 +14,10 @@ export const esAppInstalada = () => typeof window !== 'undefined' && (window.mat
 // La app de clientes es otra app instalada: abre con ?app=clientes y siempre vuelve al portal
 const appClientes = new URLSearchParams(window.location.search).get('app') === 'clientes'
 let recordadaClientes = false
-try { recordadaClientes = esAppInstalada() && localStorage.getItem('lrm_app') === 'clientes' } catch { /* sin almacenamiento */ }
+// Las apps instaladas comparten el almacenamiento: el recuerdo de "clientes" solo vale
+// cuando el link no dice a dónde ir (sin ?app= y sin #/...). Así LRM Corp y LRM Trade no caen en el portal.
+const sinDestino = !new URLSearchParams(window.location.search).get('app') && (!window.location.hash || window.location.hash === '#/' || window.location.hash === '#')
+try { recordadaClientes = esAppInstalada() && sinDestino && localStorage.getItem('lrm_app') === 'clientes' } catch { /* sin almacenamiento */ }
 // LRM Corp, la entrada de todo (las tres puertas): ?app=corp o #/corp. También se instala como su propia app.
 const appCorp = new URLSearchParams(window.location.search).get('app') === 'corp' || /^#\/corp\b/.test(window.location.hash)
 if (/^#\/corp\b/.test(window.location.hash)) window.history.replaceState(null, '', window.location.pathname + '?app=corp')

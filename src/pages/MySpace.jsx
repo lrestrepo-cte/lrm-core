@@ -13,6 +13,7 @@ import Negocios from './MySpace/Negocios'
 import Diario from './MySpace/Diario'
 import Espiritual, { useBiblia, siguienteDia } from './MySpace/Espiritual'
 import Fiscal from './MySpace/Fiscal'
+import { ProximosPagos } from './MySpace/Pagos'
 import { PLANES, fraseDelDia } from './MySpace/Planes'
 
 const AZUL = '#7B93FF'
@@ -233,6 +234,8 @@ function Hoy({ irA }) {
 
       <AhoraCard irA={irA} />
 
+      <ProximosPagos irA={irA} />
+
       <Negocios onCambio={() => { setVuelta(v => v + 1); recargarCuentas(); recargarOrden() }} />
 
       <RegistroRapido compacto onGuardado={() => { setVuelta(v => v + 1); recargarOrden() }} />
@@ -422,3 +425,4 @@ export default function MySpace() {
     </div>
   )
 }
+

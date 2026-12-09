@@ -175,14 +175,16 @@ export function Cuentas() {
 
 function ModalCuenta({ c, onCerrar, onListo }) {
   const nueva = !c.id
-  const [f, setF] = useState({ nombre: c.nombre || '', tipo: c.tipo || 'ahorros', dueno: c.dueno || 'luis', moneda: c.moneda || 'COP', saldo_inicial: String(c.saldo_inicial ?? ''), cupo: String(c.cupo ?? '') })
+  const [f, setF] = useState({ nombre: c.nombre || '', tipo: c.tipo || 'ahorros', dueno: c.dueno || 'luis', moneda: c.moneda || 'COP', saldo_inicial: String(c.saldo_inicial ?? ''), cupo: String(c.cupo ?? ''), dia_corte: String(c.dia_corte ?? ''), dia_pago: String(c.dia_pago ?? '') })
   const [error, setError] = useState('')
   const set = k => e => setF(p => ({ ...p, [k]: e.target.value }))
   const num = v => Number(String(v).replace(/[^\d.-]/g, '')) || 0
   const guardar = async () => {
     if (!f.nombre.trim()) return setError('Ponle un nombre. Ej: Bancolombia ahorros')
     if (/\d{6,}/.test(f.nombre)) return setError('No pongas números de cuenta o tarjeta en el nombre.')
-    const fila = { nombre: f.nombre.trim(), tipo: f.tipo, dueno: f.dueno, moneda: f.moneda, saldo_inicial: num(f.saldo_inicial), cupo: f.tipo === 'credito' ? num(f.cupo) : null }
+    const dia = v => { const n = Math.round(num(v)); return n >= 1 && n <= 31 ? n : null }
+    const fila = { nombre: f.nombre.trim(), tipo: f.tipo, dueno: f.dueno, moneda: f.moneda, saldo_inicial: num(f.saldo_inicial), cupo: f.tipo === 'credito' ? num(f.cupo) : null,
+      ...(f.tipo === 'credito' && (f.dia_corte || f.dia_pago || c.dia_corte || c.dia_pago) ? { dia_corte: dia(f.dia_corte), dia_pago: dia(f.dia_pago) } : {}) }
     const r = nueva ? await supabase.from('my_space_cuentas').insert(fila) : await supabase.from('my_space_cuentas').update(fila).eq('id', c.id)
     if (r.error) return setError(r.error.message)
     onListo()
@@ -200,6 +202,12 @@ function ModalCuenta({ c, onCerrar, onListo }) {
         <div><Etq>Moneda</Etq><select value={f.moneda} onChange={set('moneda')} style={iStyle}><option>COP</option><option>USD</option></select></div>
         {cred && <div><Etq>Cupo total</Etq><input id="mc-cupo" inputMode="numeric" value={f.cupo} onChange={set('cupo')} placeholder="2000000" style={iStyle} /></div>}
       </div>
+      {cred && (
+        <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:12 }}>
+          <div><Etq>Día de corte</Etq><input id="mc-corte" inputMode="numeric" value={f.dia_corte} onChange={set('dia_corte')} placeholder="10" style={iStyle} /></div>
+          <div><Etq>Día límite de pago</Etq><input id="mc-pago" inputMode="numeric" value={f.dia_pago} onChange={set('dia_pago')} placeholder="2" style={iStyle} /></div>
+        </div>
+      )}
       <div style={{ marginBottom:6 }}><Etq>{cred ? 'Lo que ya debes en la tarjeta hoy' : 'Saldo que tiene hoy'}</Etq><input id="mc-saldo" inputMode="numeric" value={f.saldo_inicial} onChange={set('saldo_inicial')} placeholder={cred ? '1900000' : '100000'} style={iStyle} /></div>
       <div style={{ fontSize:11.5, color:'var(--text3)', marginBottom:14 }}>{cred ? 'Ej: cupo $2.000.000 y debes $1.900.000 → tienes $100.000 disponibles.' : 'Desde aquí cada gasto e ingreso con esta cuenta mueve el saldo.'}</div>
       {error && <div style={{ fontSize:12.5, color:'var(--red)', marginBottom:10 }}>{error}</div>}
