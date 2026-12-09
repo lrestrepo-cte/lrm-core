@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { PERSONAS, P_COLOR, P_EMOJI, CATS_GASTO } from './Finanzas'
 import { Cuentas, Fijos, Orden, RegistroRapido, SelectCuenta } from './Cuentas'
+import { FechasDePago } from './Pagos'
 
 function cop(n) {
   if (!n && n !== 0) return '$0'
@@ -285,7 +286,7 @@ function Ingresos() {
       </div>
 
       {modal && (
-        <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, padding:20 }}>
+        <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'flex-start', justifyContent:'center', zIndex:100, padding:20, overflowY:'auto' }}>
           <div style={{ background:'var(--bg2)', borderRadius:16, padding:28, width:'100%', maxWidth:420, border:'1px solid var(--border)' }}>
             <div style={{ fontSize:16, fontWeight:800, color:'var(--text)', marginBottom:20 }}>Registrar ingreso</div>
             <div style={{ marginBottom:14 }}>
@@ -1305,7 +1306,7 @@ function Deudas() {
 
       {/* Modal: nueva deuda */}
       {modal && (
-        <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, padding:20 }}>
+        <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'flex-start', justifyContent:'center', zIndex:100, padding:20, overflowY:'auto' }}>
           <div style={{ background:'var(--bg2)', borderRadius:16, padding:28, width:'100%', maxWidth:400, border:'1px solid var(--border)' }}>
             <div style={{ fontSize:16, fontWeight:800, color:'var(--text)', marginBottom:20 }}>Nueva deuda / crédito</div>
             <div style={{ display:'flex', gap:8, marginBottom:16 }}>
@@ -1339,7 +1340,7 @@ function Deudas() {
 
       {/* Modal: abonar */}
       {modalAbono && (
-        <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, padding:20 }}>
+        <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'flex-start', justifyContent:'center', zIndex:100, padding:20, overflowY:'auto' }}>
           <div style={{ background:'var(--bg2)', borderRadius:16, padding:28, width:'100%', maxWidth:400, border:'1px solid var(--border)' }}>
             <div style={{ fontSize:16, fontWeight:800, color:'var(--text)', marginBottom:4 }}>
               {modalAbono.tipo==='debo' ? 'Abonar a' : 'Registrar pago de'} {modalAbono.acreedor}
@@ -1570,6 +1571,7 @@ export default function Plata() {
     { id:'ingresos',   label:'Ingresos'   },
     { id:'orden',      label:'Orden'      },
     { id:'fijos',      label:'Fijos'      },
+    { id:'fechas',     label:'Fechas de pago' },
     { id:'deudas',     label:'Deudas'     },
     { id:'metas',      label:'Metas'      },
     { id:'comparador', label:'Comparador' },
@@ -1587,6 +1589,7 @@ export default function Plata() {
       {tab==='cuentas'    && <Cuentas />}
       {tab==='orden'      && <Orden />}
       {tab==='fijos'      && <Fijos />}
+      {tab==='fechas'     && <FechasDePago />}
       {tab==='ingresos'   && <Ingresos />}
       {tab==='gastos'     && <Gastos key={vuelta} />}
       {tab==='deudas'     && <Deudas />}
