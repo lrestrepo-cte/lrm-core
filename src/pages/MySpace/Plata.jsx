@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { PERSONAS, P_COLOR, P_EMOJI, CATS_GASTO } from './Finanzas'
 import { Cuentas, Fijos, Orden, RegistroRapido, SelectCuenta } from './Cuentas'
 import { FechasDePago } from './Pagos'
+import { NEGOCIOS } from '../../lib/espacios'
 
 function cop(n) {
   if (!n && n !== 0) return '$0'
@@ -1381,21 +1382,27 @@ function Deudas() {
 }
 
 // ─── SIMULADOR ────────────────────────────────────────────────────────────────
+const negociosBase = () => Object.fromEntries(NEGOCIOS.filter(n => n.activo).map(n => [n.id, { label:`${n.nombre} ${n.emoji}`, semana:0, activo:false }]))
 function Simulador() {
   const [ingresoBase,  setIngresoBase]  = useState(0)
   const [metas,        setMetas]        = useState([])
-  const [negocios, setNegocios] = useState({
-    zabu:   { label:'ZABÚ 🌭',        semana:0, activo:false },
-    rv:     { label:'RV Sports ⚽',    semana:0, activo:false },
-    bombas: { label:'Las Bombas 💣',   semana:0, activo:false },
-    coco:   { label:'Coco Shake 🥥',  semana:0, activo:false },
-  })
-  const [gastosFijos,  setGastosFijos]  = useState(13830000) // ref inicial
+  // Los negocios salen de la lista de LRM Corp (los activos): LRM Trade, ZABÚ, RV Sports, LRM Inversiones...
+  const [negocios, setNegocios] = useState(negociosBase)
+  const [gastosFijos,  setGastosFijos]  = useState(0)
+  const [fijosReales,  setFijosReales]  = useState(0)
   const [escenarios,   setEscenarios]   = useState([])
   const [nombreEsc,    setNombreEsc]    = useState('')
   const [guardando,    setGuardando]    = useState(false)
 
-  useEffect(() => { cargarMetas(); cargarEscenarios() }, [])
+  useEffect(() => { cargarMetas(); cargarEscenarios(); cargarFijos() }, [])
+
+  // Gastos fijos reales (Plata → Fijos, solo los activos)
+  const cargarFijos = async () => {
+    const { data } = await supabase.from('my_space_fijos').select('monto, activo')
+    const total = (data || []).filter(f => f.activo).reduce((t, f) => t + Number(f.monto || 0), 0)
+    setFijosReales(total)
+    setGastosFijos(g => g || total)
+  }
 
   const cargarMetas = async () => {
     const { data } = await supabase.from('my_space_metas_v2').select('*').eq('estado','activa')
@@ -1424,7 +1431,8 @@ function Simulador() {
 
   const cargarEscenario = (esc) => {
     setIngresoBase(esc.ingreso_base||0)
-    if (esc.negocios) setNegocios(esc.negocios)
+    // Escenarios viejos: se toman los valores de los negocios que siguen activos
+    if (esc.negocios) setNegocios(Object.fromEntries(Object.entries(negociosBase()).map(([id, n]) => [id, { ...n, ...(esc.negocios[id] || {}), label: n.label }])))
   }
 
   const eliminarEsc = async (id) => {
@@ -1453,6 +1461,12 @@ function Simulador() {
             <div className="panel-title">Gastos fijos mensuales (referencia)</div>
             <input type="number" value={gastosFijos||''} onChange={e=>setGastosFijos(parseInt(e.target.value)||0)}
               placeholder="Total gastos fijos" style={iStyle} />
+            {fijosReales > 0 && (
+              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:8, fontSize:11.5, color:'var(--text3)' }}>
+                <span>Tus fijos reales hoy: <b style={{ color:'var(--text2)' }}>{cop(fijosReales)}</b></span>
+                {gastosFijos !== fijosReales && <button onClick={() => setGastosFijos(fijosReales)} className="btn" style={{ padding:'4px 10px', fontSize:11 }}>Usar</button>}
+              </div>
+            )}
           </div>
 
           <div className="panel" style={{ marginBottom:12 }}>
@@ -1460,8 +1474,8 @@ function Simulador() {
             <div style={{ fontSize:11, color:'var(--text3)', marginBottom:12 }}>¿Cuánto generaría cada negocio por semana?</div>
             {Object.entries(negocios).map(([id, neg]) => (
               <div key={id} style={{ marginBottom:14 }}>
-                <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:6 }}>
-                  <div onClick={() => updateNeg(id,'activo',!neg.activo)} style={{ width:18, height:18, borderRadius:5, cursor:'pointer', border:`1px solid ${neg.activo?'var(--green-border)':'var(--border)'}`, background:neg.activo?'var(--green-dim)':'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, color:'var(--green)' }}>{neg.activo&&'✓'}</div>
+                <div onClick={() => updateNeg(id,'activo',!neg.activo)} style={{ display:'flex', alignItems:'center', gap:8, marginBottom:6, cursor:'pointer' }}>
+                  <div style={{ width:18, height:18, borderRadius:5, cursor:'pointer', border:`1px solid ${neg.activo?'var(--green-border)':'var(--border)'}`, background:neg.activo?'var(--green-dim)':'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, color:'var(--green)' }}>{neg.activo&&'✓'}</div>
                   <span style={{ fontSize:13, fontWeight:600, color:neg.activo?'var(--text)':'var(--text4)' }}>{neg.label}</span>
                   {neg.activo && <span style={{ marginLeft:'auto', fontSize:12, color:'var(--gold)', fontWeight:700 }}>{cop(neg.semana*4.3)}/mes</span>}
                 </div>
@@ -1483,7 +1497,7 @@ function Simulador() {
 
           <div className="panel">
             <div className="panel-title">Guardar escenario</div>
-            <input type="text" value={nombreEsc} onChange={e=>setNombreEsc(e.target.value)} placeholder='Ej: "Solo Oh Wow", "ZABÚ + RV full"' style={iStyle} />
+            <input type="text" value={nombreEsc} onChange={e=>setNombreEsc(e.target.value)} placeholder='Ej: "Solo LRM Trade", "LRM Trade + ZABÚ"' style={iStyle} />
             <button onClick={guardarEscenario} disabled={!nombreEsc||guardando} className="btn-gold" style={{ width:'100%', marginTop:10 }}>
               {guardando?'Guardando...':'💾 Guardar escenario'}
             </button>
@@ -1599,3 +1613,4 @@ export default function Plata() {
     </div>
   )
 }
+
