@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
-import { PERSONAS, P_COLOR, P_EMOJI, CATS_GASTO } from './Finanzas'
-import { Cuentas, Fijos, Orden, RegistroRapido, SelectCuenta } from './Cuentas'
+import { PERSONAS, P_COLOR, P_EMOJI, CATS_GASTO, esCredito } from './Finanzas'
+import { Cuentas, Fijos, Orden, RegistroRapido, SelectCuenta, useCuentas } from './Cuentas'
 import { FechasDePago } from './Pagos'
 import { NEGOCIOS } from '../../lib/espacios'
 
@@ -62,6 +62,11 @@ function Resumen() {
   const [data, setData]     = useState({ ingresos:[], gastos:[], deudas:[], metas:[] })
   const [loading, setLoading] = useState(true)
   const mes = new Date().toISOString().slice(0,7)
+  // Lo que tienes hoy en tus cuentas (pesos, a nombre tuyo), igual que en Plata → Cuentas
+  const { cuentas, saldo: saldoCta, recargar: recargarCuentas } = useCuentas()
+  const mias = cuentas.filter(c => c.activa && c.dueno === 'luis' && c.moneda === 'COP')
+  const enCuentas = mias.filter(c => !esCredito(c)).reduce((t, c) => t + (saldoCta[c.id]?.disponible || 0), 0)
+  const cupoTarjetas = mias.filter(esCredito).reduce((t, c) => t + (saldoCta[c.id]?.disponible || 0), 0)
 
   useEffect(() => { cargar() }, [])
 
@@ -95,7 +100,7 @@ function Resumen() {
           <div style={{ fontSize:18, fontWeight:800, color:'var(--text)' }}>Resumen financiero</div>
           <div style={{ fontSize:12, color:'var(--text3)', marginTop:2 }}>{new Date().toLocaleDateString('es-CO',{month:'long',year:'numeric'})}</div>
         </div>
-        <button onClick={cargar} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontSize:11, background:'rgba(255,255,255,0.05)', border:'0.5px solid var(--border)', color:'var(--text3)', fontFamily:'inherit' }}>🔄</button>
+        <button onClick={() => { cargar(); recargarCuentas() }} style={{ padding:'6px 14px', borderRadius:8, cursor:'pointer', fontSize:11, background:'rgba(255,255,255,0.05)', border:'0.5px solid var(--border)', color:'var(--text3)', fontFamily:'inherit' }}>🔄</button>
       </div>
 
       {loading ? <div style={{ textAlign:'center', padding:'40px 0', color:'var(--text3)' }}>Cargando...</div> : (
@@ -106,7 +111,8 @@ function Resumen() {
               { label:'Ingresos del mes',  val:cop(totalIngresos), color:'var(--green)', sub:`${data.ingresos.length} fuentes` },
               { label:'Gastos del mes',    val:cop(totalGastos),   color:'var(--red)',   sub:`${data.gastos.length} registros` },
               { label:'Cuotas metas',      val:cop(totalCuotas),   color:'var(--gold)',  sub:`${data.metas.filter(m=>m.cuota_mensual>0).length} metas financiadas` },
-              { label:'Saldo disponible',  val:cop(saldo),         color:saldo>=0?'var(--gold)':'var(--red)', sub:saldo>=0?'Positivo':'⚠️ Déficit' },
+              { label:'Disponible en cuentas', val:cop(enCuentas), color:enCuentas>=0?'var(--green)':'var(--red)', sub: cupoTarjetas ? `+ ${cop(cupoTarjetas)} de cupo en tarjetas` : 'Lo que tienes hoy' },
+              { label:'Resultado del mes', val:cop(saldo),         color:saldo>=0?'var(--gold)':'var(--red)', sub:'Ingresos − gastos − cuotas' },
               { label:'Lo que debo',       val:cop(totalDebo),     color:'var(--red)',   sub:'Deudas activas' },
               { label:'Me deben a mí',     val:cop(totalMeDeben),  color:'var(--green)', sub:'Activo pendiente' },
             ].map(k => (
@@ -1613,4 +1619,3 @@ export default function Plata() {
     </div>
   )
 }
-
