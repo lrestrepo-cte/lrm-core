@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { PERSONAS, P_COLOR, P_EMOJI, CATS_GASTO, esCredito } from './Finanzas'
 import { Cuentas, Fijos, Orden, RegistroRapido, SelectCuenta, useCuentas } from './Cuentas'
 import { FechasDePago } from './Pagos'
+import { PegarRecibo } from './Recibos'
 import { NEGOCIOS } from '../../lib/espacios'
 
 function cop(n) {
@@ -83,14 +84,15 @@ function Resumen() {
   }
 
   const totalIngresos   = data.ingresos.reduce((s,i)=>s+i.monto,0)
-  const totalGastos     = data.gastos.reduce((s,g)=>s+g.monto,0)
+  const gastosMios      = data.gastos.filter(g => g.uso_fiscal !== 'negocio') // los costos de un negocio pagados por ti quedan en Deudas (me deben)
+  const totalGastos     = gastosMios.reduce((s,g)=>s+g.monto,0)
   const totalCuotas     = data.metas.reduce((s,m)=>s+m.cuota_mensual,0)
   const saldo           = totalIngresos - totalGastos - totalCuotas
   const totalDebo       = data.deudas.filter(d=>d.tipo==='debo').reduce((s,d)=>s+d.saldo_total,0)
   const totalMeDeben    = data.deudas.filter(d=>d.tipo==='me_deben').reduce((s,d)=>s+d.saldo_total,0)
 
   const porPersona = PERSONAS.map(p => ({
-    p, gastado: data.gastos.filter(g=>g.persona===p).reduce((s,g)=>s+g.monto,0)
+    p, gastado: gastosMios.filter(g=>g.persona===p).reduce((s,g)=>s+g.monto,0)
   }))
 
   return (
@@ -109,7 +111,7 @@ function Resumen() {
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(140px,1fr))', gap:12, marginBottom:20 }}>
             {[
               { label:'Ingresos del mes',  val:cop(totalIngresos), color:'var(--green)', sub:`${data.ingresos.length} fuentes` },
-              { label:'Gastos del mes',    val:cop(totalGastos),   color:'var(--red)',   sub:`${data.gastos.length} registros` },
+              { label:'Gastos del mes',    val:cop(totalGastos),   color:'var(--red)',   sub:`${gastosMios.length} registros` },
               { label:'Cuotas metas',      val:cop(totalCuotas),   color:'var(--gold)',  sub:`${data.metas.filter(m=>m.cuota_mensual>0).length} metas financiadas` },
               { label:'Disponible en cuentas', val:cop(enCuentas), color:enCuentas>=0?'var(--green)':'var(--red)', sub: cupoTarjetas ? `+ ${cop(cupoTarjetas)} de cupo en tarjetas` : 'Lo que tienes hoy' },
               { label:'Resultado del mes', val:cop(saldo),         color:saldo>=0?'var(--gold)':'var(--red)', sub:'Ingresos − gastos − cuotas' },
@@ -345,6 +347,7 @@ function Gastos() {
   const [loading,   setLoading]   = useState(true)
   const [modal,     setModal]     = useState(false)
   const [modoCarga, setModoCarga] = useState('manual') // 'manual' | 'pegar'
+  const [recibo,    setRecibo]    = useState(false)
   const [persona,   setPersona]   = useState('')
   const [categoria, setCategoria] = useState('')
   const [subcat,    setSubcat]    = useState('')
@@ -479,9 +482,11 @@ function Gastos() {
         <div style={{ display:'flex', gap:8 }}>
           <input type="month" value={filtroMes} onChange={e=>setFiltroMes(e.target.value)}
             style={{ padding:'6px 10px', borderRadius:8, background:'rgba(255,255,255,0.05)', border:'1px solid var(--border)', color:'var(--text)', fontSize:12, fontFamily:'inherit', outline:'none' }} />
+          <button id="gastos-recibo" onClick={() => setRecibo(true)} className="btn" style={{ padding:'8px 14px', fontSize:12 }}>🧾 Pegar recibo</button>
           <button onClick={() => setModal(true)} className="btn-gold" style={{ padding:'8px 16px', fontSize:12 }}>+ Registrar</button>
         </div>
       </div>
+      {recibo && <PegarRecibo onCerrar={() => setRecibo(false)} onGuardado={() => { setRecibo(false); cargar() }} />}
 
       <div style={{ display:'flex', gap:8, marginBottom:16, flexWrap:'wrap' }}>
         {['Todos',...PERSONAS].map(p => (
