@@ -28,7 +28,7 @@ else if (appCorp) {
   document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', '/corp/apple-touch-icon.png')
   document.title = 'LRM Corp'
 }
-else if (esAppInstalada() && !/^#\/(lrm-trade|rastreo|clientes)/.test(window.location.hash)) window.location.hash = '#/lrm-trade'
+// La app instalada ya no se fuerza a LRM Trade: sin destino abre LRM Corp (las tres puertas)
 // En el portal, el "Agregar a inicio" instala la app de clientes (no la de LRM Trade)
 if (/^#\/clientes\b/.test(window.location.hash)) {
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/manifest-clientes.webmanifest')
@@ -52,3 +52,4 @@ createRoot(document.getElementById('root')).render(
     )}
   </StrictMode>,
 )
+

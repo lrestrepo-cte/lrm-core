@@ -104,6 +104,8 @@ function CocinaApp({ usuario, onCerrarSesion }) {
   )
 }
 
+const HASH_INICIAL = typeof window !== 'undefined' ? window.location.hash : ''
+
 export default function App() {
   const [usuario,     setUsuario]     = useState(null)
   const [revisando,   setRevisando]   = useState(true)    // revisando si ya hay sesión abierta
@@ -134,7 +136,8 @@ export default function App() {
   }
   // App instalada (pantalla completa en el celular): solo LRM Trade, sin LRM Corp ni los otros negocios
   // (con ?app=corp es la app de LRM Corp: entra a las tres puertas, no solo a LRM Trade)
-  const esApp = (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true) && new URLSearchParams(window.location.search).get('app') !== 'corp'
+  // Solo la app de LRM Trade (instalada desde #/lrm-trade) se queda en LRM Trade; todo lo demás es LRM Corp
+  const esApp = (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true) && new URLSearchParams(window.location.search).get('app') !== 'corp' && HASH_INICIAL.startsWith('#/lrm-trade')
   const irCore    = () => { if (esApp) return entrarNegocio('inversiones'); setVista('core'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
   const volverLRM = () => { if (esApp) return entrarNegocio('inversiones'); setVista('negocios'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
   const elegirEspacio = (id) => {
@@ -144,9 +147,10 @@ export default function App() {
 
   const handleLogin = (u, destino = {}) => {
     setUsuario(u)
-    if (esApp) entrarNegocio('inversiones')
+    // Lo que elegiste en la entrada manda: MySpace y Capitán abren aunque estés en la app instalada
+    if (destino.espacio === 'myspace' || destino.espacio === 'capitan') setVista(destino.espacio)
     else if (destino.negocio) entrarNegocio(destino.negocio)
-    else if (destino.espacio === 'myspace' || destino.espacio === 'capitan') setVista(destino.espacio)
+    else if (esApp) entrarNegocio('inversiones')
     else setVista('core')
   }
   const cerrarSesion  = () => { supabase.auth.signOut(); localStorage.removeItem('lrm_usuario'); setUsuario(null); setVista('core'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
