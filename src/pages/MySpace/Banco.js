@@ -125,3 +125,23 @@ export const FRASES = [
 
 // Para que la rutina cambie cada día pero sea la misma si recargas la página
 export const semilla = (texto) => [...String(texto)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
+// ─── Running: 3 días por semana (intervalos → tempo → fondo), sube cada semana ───
+export const RUNNING = {
+  intervalos: { l:'Intervalos', e:'⚡', foco:'Velocidad y potencia aeróbica' },
+  tempo:      { l:'Tempo',      e:'🔥', foco:'Aguantar un ritmo fuerte más tiempo' },
+  fondo:      { l:'Fondo',      e:'🫀', foco:'Base aeróbica: correr más tiempo sin parar' },
+}
+export function sesionRunning(tipo, semana = 1, suave = false) {
+  const w = Math.max(1, semana), sube = (a, paso, max) => Math.min(max, a + paso * (w - 1))
+  if (suave) return { titulo:'Rodaje suave (mañana hay partido)', pasos:['20 min trote muy suave, que puedas hablar', '4 aceleraciones de 15 s al final', 'Estiramiento 5 min'], minutos:25 }
+  if (tipo === 'intervalos') {
+    const reps = sube(6, 1, 12), fuerte = w > 4 ? '1 min 30 s' : '1 min'
+    return { titulo:`${reps} × ${fuerte} fuerte`, pasos:['10 min trote suave + skipping y taloneo', `${reps} repeticiones de ${fuerte} a ritmo fuerte (8 de 10), con 1 min caminando o trotando suave entre cada una`, '8 min trote suave y estiramiento'], minutos: 18 + reps * (w > 4 ? 2.5 : 2) }
+  }
+  if (tipo === 'tempo') {
+    const t = sube(15, 2, 35)
+    return { titulo:`${t} min a ritmo tempo`, pasos:['10 min trote suave', `${t} min a ritmo cómodo-duro (7 de 10): puedes decir frases cortas, no conversar`, '5 min trote suave y estiramiento'], minutos: t + 15 }
+  }
+  const t = sube(25, 4, 70)
+  return { titulo:`${t} min de fondo`, pasos:[`${t} min a ritmo suave y constante (5 de 10), que puedas conversar`, 'Si te cansas, camina 1 min y sigue: lo importante es el tiempo', 'Estiramiento 5–10 min'], minutos: t + 8 }
+}

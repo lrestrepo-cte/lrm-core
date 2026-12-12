@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { OBJETIVOS, LUGARES, armarPlan } from './Ejercicios'
-import { GRUPOS, SESION_GRUPOS, CALENTAMIENTO, PRUEBAS, FRASES, semilla } from './Banco'
+import { GRUPOS, SESION_GRUPOS, CALENTAMIENTO, PRUEBAS, FRASES, semilla, RUNNING, sesionRunning } from './Banco'
 import { DIAS, DIA_BASE, hoyISO, letraDe, masDias } from './Rutina'
 import { useAjuste } from './MiDia'
 
@@ -130,6 +130,74 @@ const Seccion = ({ t, sub, children, color = AZUL }) => (
   </div>
 )
 
+const colorBloque = id => id === 'core' ? '#FF8A3D' : id === 'pliometria' ? '#4FC3F7' : AZUL
+// Imagen del ejercicio: public/coach/<grupo>/<grupo>__<nombre>.png (o sin el prefijo)
+export const slugEj = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x00-\x7F]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+function ImgEjercicio({ grupo, nombre, grande }) {
+  const base = `/coach/${grupo}/`, s = slugEj(nombre)
+  const fuentes = [`${base}${grupo}__${s}.png`, `${base}${s}.png`]
+  const [i, setI] = useState(0)
+  useEffect(() => setI(0), [grupo, nombre])
+  const caja = { width:'100%', aspectRatio:'1 / 1', background:'#fff', display:'block' }
+  if (i >= fuentes.length) return (
+    <div style={{ ...caja, background:`linear-gradient(135deg, ${AZUL}33, rgba(255,255,255,0.04))`, display:'grid', placeItems:'center', textAlign:'center' }}>
+      <div><div style={{ fontSize: grande ? 72 : 40 }}>{GRUPOS[grupo]?.e}</div>{grande && <div style={{ fontSize:12, color:'var(--text3)', marginTop:6 }}>Imagen pendiente</div>}</div>
+    </div>
+  )
+  return <img src={fuentes[i]} alt={nombre} loading="lazy" onError={() => setI(x => x + 1)} style={{ ...caja, objectFit:'contain' }} />
+}
+
+// Modo entreno: un ejercicio por pantalla, se avanza con botones o deslizando
+function Jugador({ lista, inicio, esHoy, hecho, setHecho, carga, setCarga, otro, historial, onCerrar, onTerminar }) {
+  const [i, setI] = useState(inicio)
+  const [toque, setToque] = useState(null)
+  const ej = lista[i]
+  if (!ej) return null
+  const ultimo = i === lista.length - 1
+  const ir = n => setI(x => Math.max(0, Math.min(lista.length - 1, x + n)))
+  const listo = () => { if (esHoy) setHecho(p => ({ ...p, [ej.clave]: true })); ultimo ? onTerminar(ej.clave) : ir(1) }
+  const h = ej.bloque === 'fuerza' ? historial(ej.nombre) : []
+  const ult = h[0], mejor = h.reduce((m, x) => (Number(x.peso) || 0) > (Number(m?.peso) || 0) ? x : m, null)
+  const hechos = lista.filter(x => hecho[x.clave]).length
+  const inp = { flex:1, padding:'12px', borderRadius:12, background:'rgba(255,255,255,0.08)', border:'1px solid var(--border)', color:'var(--text)', fontFamily:'inherit', fontSize:18, textAlign:'center', minWidth:0 }
+  return (
+    <div id="co-jugador" style={{ position:'fixed', inset:0, zIndex:200, background:'var(--bg, #0b0b0b)', display:'flex', flexDirection:'column', overflowY:'auto' }}
+      onTouchStart={e => setToque(e.touches[0].clientX)} onTouchEnd={e => { if (toque == null) return; const dx = e.changedTouches[0].clientX - toque; if (Math.abs(dx) > 60) ir(dx < 0 ? 1 : -1); setToque(null) }}>
+      <div style={{ padding:'12px 16px 0', maxWidth:560, width:'100%', margin:'0 auto', boxSizing:'border-box' }}>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10 }}>
+          <button onClick={onCerrar} className="btn" style={{ width:'auto', padding:'6px 12px' }}>✕</button>
+          <div style={{ fontSize:13, color:'var(--text3)', fontWeight:700 }}>{i + 1} / {lista.length} · ✓ {hechos}</div>
+        </div>
+        <div style={{ display:'flex', gap:3, marginTop:10 }}>
+          {lista.map((x, k) => <div key={x.clave} onClick={() => setI(k)} style={{ flex:1, height:5, borderRadius:3, cursor:'pointer', background: hecho[x.clave] ? 'var(--green)' : k === i ? x.color : 'rgba(255,255,255,0.12)' }} />)}
+        </div>
+        <div style={{ fontSize:11.5, fontWeight:800, letterSpacing:1.5, color:ej.color, textTransform:'uppercase', marginTop:12 }}>{ej.bloqueT}</div>
+      </div>
+      <div style={{ padding:'8px 16px', maxWidth:560, width:'100%', margin:'0 auto', boxSizing:'border-box', flex:1 }}>
+        <div style={{ borderRadius:18, overflow:'hidden', border:'1px solid var(--border)' }}><ImgEjercicio grupo={ej.grupo} nombre={ej.nombre} grande /></div>
+        <div style={{ fontSize:22, fontWeight:900, color:'var(--text)', marginTop:12, lineHeight:1.2 }}>{ej.nombre}</div>
+        <div style={{ fontSize:13, color:'var(--text3)', marginTop:4 }}>{GRUPOS[ej.grupo].e} {GRUPOS[ej.grupo].l}{ej.nivel ? ` · nivel ${ej.nivel}` : ''}</div>
+        <div style={{ fontSize:14.5, color:ORO, fontWeight:700, marginTop:8 }}>{ej.dosis}</div>
+        {(ult || mejor?.peso) && <div style={{ fontSize:12.5, color:'var(--text2)', marginTop:6 }}>{ult ? `Última vez: ${ult.peso ? ult.peso + ' kg × ' : ''}${ult.reps || '—'}` : ''}{mejor?.peso ? ` · Récord: ${mejor.peso} kg` : ''}</div>}
+        {esHoy && ej.bloque === 'fuerza' && (
+          <div style={{ display:'flex', gap:8, marginTop:12 }}>
+            <input id="jg-kg" inputMode="decimal" placeholder="kg" value={carga[ej.clave]?.peso || ''} onChange={e => setCarga(p => ({ ...p, [ej.clave]: { ...p[ej.clave], peso: e.target.value } }))} style={inp} />
+            <input id="jg-reps" inputMode="numeric" placeholder="reps" value={carga[ej.clave]?.reps || ''} onChange={e => setCarga(p => ({ ...p, [ej.clave]: { ...p[ej.clave], reps: e.target.value } }))} style={inp} />
+          </div>
+        )}
+      </div>
+      <div style={{ position:'sticky', bottom:0, padding:'12px 16px 18px', background:'linear-gradient(transparent, var(--bg, #0b0b0b) 30%)', maxWidth:560, width:'100%', margin:'0 auto', boxSizing:'border-box' }}>
+        <div style={{ display:'flex', gap:8, marginBottom:8 }}>
+          <button onClick={() => ir(-1)} disabled={i === 0} className="btn" style={{ flex:1, padding:'12px 0', opacity: i === 0 ? 0.4 : 1 }}>‹ Atrás</button>
+          <button id="jg-otro" onClick={() => otro(ej.clave)} className="btn" style={{ flex:1, padding:'12px 0' }}>↻ Otro</button>
+          <button onClick={() => ir(1)} disabled={ultimo} className="btn" style={{ flex:1, padding:'12px 0', opacity: ultimo ? 0.4 : 1 }}>Saltar ›</button>
+        </div>
+        <button id="jg-listo" onClick={listo} className="btn-gold" style={{ width:'100%', padding:'15px 0', fontSize:16 }}>{ultimo ? (esHoy ? '🏁 Terminar sesión' : 'Cerrar') : esHoy ? '✓ Hecho · siguiente' : 'Siguiente ›'}</button>
+      </div>
+    </div>
+  )
+}
+
 export default function Coach() {
   const coach = useAjuste('coach'), dia = useAjuste('mi_dia')
   const hoy = hoyISO()
@@ -174,7 +242,7 @@ export default function Coach() {
         <button id="co-rehacer" type="button" className="btn" onClick={() => setEditar(true)} style={{ width:'auto', fontSize:12 }}>Rehacer preguntas</button>
       </div>
       {faltaSQL && tab !== 'hoy' && <div className="panel" style={{ fontSize:13, color:'var(--text2)' }}>Corre el <b>SQL 41</b> en Supabase para guardar récords y alimentación.</div>}
-      {tab === 'hoy' && <Hoy plan={coach.valor.plan} nivel={coach.valor.respuestas?.nivel} hoy={hoy} entrenos={entrenos} setEntrenos={setEntrenos} marcas={marcas} recargarMarcas={cargarMarcas} irA={setTab} />}
+      {tab === 'hoy' && <Hoy plan={coach.valor.plan} nivel={coach.valor.respuestas?.nivel} running={coach.valor.running} guardarRunning={r => coach.guardar({ ...coach.valor, running: r })} hoy={hoy} entrenos={entrenos} setEntrenos={setEntrenos} marcas={marcas} recargarMarcas={cargarMarcas} irA={setTab} />}
       {tab === 'records' && <Records marcas={marcas} hoy={hoy} recargar={cargarMarcas} />}
       {tab === 'comida' && <Alimentacion perfil={perfil} hoy={hoy} irA={setTab} />}
       {tab === 'perfil' && <Perfil perfil={perfil} onGuardar={guardarPerfil} marcas={marcas} hoy={hoy} recargar={cargarMarcas} />}
@@ -183,12 +251,13 @@ export default function Coach() {
 }
 
 // ─── Hoy: la sesión que te arma el coach ─────────────────────────────────────
-function Hoy({ plan, nivel, hoy, entrenos, setEntrenos, marcas, recargarMarcas, irA }) {
+function Hoy({ plan, nivel, running, guardarRunning, hoy, entrenos, setEntrenos, marcas, recargarMarcas, irA }) {
   const [diaSel, setDiaSel] = useState(letraDe(hoy))
   const [eleccion, setEleccion] = useState({})   // clave → corrimiento ("Ocupado →")
   const [hecho, setHecho] = useState({})
   const [carga, setCarga] = useState({})         // clave → { peso, reps }
   const [aviso, setAviso] = useState('')
+  const [jugar, setJugar] = useState(null)       // índice del ejercicio abierto en modo entreno
   const d = plan.dias[diaSel] || { tipo:'movilidad' }
   const obj = OBJETIVOS[plan.objetivo] || OBJETIVOS.salud
   const esHoy = diaSel === letraDe(hoy)
@@ -196,15 +265,27 @@ function Hoy({ plan, nivel, hoy, entrenos, setEntrenos, marcas, recargarMarcas, 
   const yaHoy = entrenos.find(e => e.fecha === hoy)
   const manana = DIAS[(DIAS.findIndex(x => x[0] === diaSel) + 1) % 7][0]
   const antesDePartido = !!plan.dias[manana]?.partido
+  const diasRun = running?.dias || ''
+  const ordenRun = DIAS.map(x => x[0]).filter(l => diasRun.includes(l))
+  const tipoRun = l => ['intervalos', 'tempo', 'fondo'][ordenRun.indexOf(l) % 3]
+  const semanaRun = running?.inicio ? Math.floor((new Date(fechaDia) - new Date(running.inicio)) / (7 * 86400000)) + 1 : 1
+  const run = diasRun.includes(diaSel) && plan.dias[diaSel]?.partido !== true ? { tipo: tipoRun(diaSel), ...sesionRunning(tipoRun(diaSel), semanaRun, antesDePartido) } : null
+  const carreras = marcas.filter(m => m.tipo === 'ejercicio' && String(m.clave).startsWith('Running'))
   const ses = d.tipo === 'gym' ? armarSesion(d.id, plan.lugar, fechaDia, { nivel: NIVEL[nivel] || 2, antesDePartido }) : null
   const icono = x => x.tipo === 'gym' ? '🏋️' : x.tipo === 'futbol' ? (x.partido ? '🏆' : '⚽') : '🧘'
   const nombreDe = (b, it, k) => { const l = disponibles(it.grupo, plan.lugar, it.grupo === 'pliometria' ? (NIVEL[nivel] || 2) : 3); return l[(it.base + (eleccion[`${b}-${k}`] || 0)) % l.length][0] }
   const historial = nombre => marcas.filter(m => m.tipo === 'ejercicio' && m.clave === nombre)
+  const dosisDe = id => id === 'fuerza' ? `${obj.series} · descanso ${obj.descanso}` : id === 'atletico' ? DOSIS.atletico[SESION_GRUPOS[d.id]?.atletico] : DOSIS[id]
+  const lista = ses ? ses.bloques.flatMap(b => b.items.map((it, k) => {
+    const clave = `${b.id}-${k}`, nombre = nombreDe(b.id, it, k)
+    const nv = it.grupo === 'pliometria' ? disponibles('pliometria', plan.lugar, NIVEL[nivel] || 2).find(x => x[0] === nombre)?.[2] : null
+    return { clave, nombre, grupo: it.grupo, bloque: b.id, bloqueT: b.t, dosis: dosisDe(b.id), color: colorBloque(b.id), nivel: nv }
+  })) : []
   const ultimaPrueba = marcas.find(m => m.tipo === 'prueba')
   const diasSinPrueba = ultimaPrueba ? Math.round((new Date(hoy) - new Date(ultimaPrueba.fecha)) / 86400000) : null
 
-  const terminar = async () => {
-    const ejercicios = ses.bloques.flatMap(b => b.items.map((it, k) => { const clave = `${b.id}-${k}`; return { bloque: b.id, nombre: nombreDe(b.id, it, k), hecho: !!hecho[clave], ...(carga[clave] || {}) } }))
+  const terminar = async (extra) => {
+    const ejercicios = ses.bloques.flatMap(b => b.items.map((it, k) => { const clave = `${b.id}-${k}`; return { bloque: b.id, nombre: nombreDe(b.id, it, k), hecho: !!hecho[clave] || clave === extra, ...(carga[clave] || {}) } }))
     const r = await supabase.from('my_space_entrenos').insert({ fecha: hoy, sesion: `Hoy: ${ses.titulo}`, ejercicios })
     if (r.error) return setAviso('No se guardó: ' + r.error.message)
     const conCarga = ejercicios.filter(e => Number(e.peso) > 0 || Number(e.reps) > 0)
@@ -224,7 +305,7 @@ function Hoy({ plan, nivel, hoy, entrenos, setEntrenos, marcas, recargarMarcas, 
           <button key={l} type="button" id={`co-dia-${l}`} onClick={() => setDiaSel(l)} style={{ padding:'8px 2px', borderRadius:12, fontFamily:'inherit', cursor:'pointer', textAlign:'center', minWidth:0,
             background: on ? `${AZUL}26` : 'rgba(255,255,255,0.03)', border:`1px solid ${on ? AZUL + '66' : l === letraDe(hoy) ? 'var(--gold)' : 'var(--border)'}`, color: on ? AZUL : 'var(--text2)' }}>
             <div style={{ fontSize:11, fontWeight:800 }}>{nombre.slice(0, 3)}</div>
-            <div style={{ fontSize:20 }}>{icono(x)}</div>
+            <div style={{ fontSize:20 }}>{icono(x)}{diasRun.includes(l) && <span style={{ fontSize:13, marginLeft:2 }}>🏃</span>}</div>
             <div style={{ fontSize:9.5, color:'var(--text3)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{x.tipo === 'gym' ? ({ A:'Empuje', B:'Tirón', S:'Superior', P:'Pierna', Q:'Prevención', F:'Completo' }[x.id] || 'Gym') : x.tipo === 'futbol' ? (x.partido ? 'Partido' : 'Fútbol') : 'Movilidad'}</div>
           </button>
         ) })}
@@ -272,40 +353,45 @@ function Hoy({ plan, nivel, hoy, entrenos, setEntrenos, marcas, recargarMarcas, 
             {CALENTAMIENTO.map(c => <div key={c} style={{ fontSize:13.5, color:'var(--text2)', padding:'4px 0' }}>• {c}</div>)}
           </Seccion>
 
+          {esHoy && !yaHoy && (
+            <button id="co-empezar" type="button" className="btn-gold" onClick={() => setJugar(0)} style={{ padding:'14px 0', fontSize:16 }}>▶ Empezar entreno ({lista.length} ejercicios)</button>
+          )}
           {ses.bloques.map((b, bi) => (
-            <Seccion key={b.id} t={`${bi + 2} · ${b.t}`} sub={b.id === 'fuerza' ? `${obj.series} · descanso ${obj.descanso}` : b.id === 'atletico' ? DOSIS.atletico[SESION_GRUPOS[d.id]?.atletico] : DOSIS[b.id]} color={b.id === 'core' ? '#FF8A3D' : b.id === 'pliometria' ? '#4FC3F7' : AZUL}>
-              {b.items.map((it, k) => {
-                const clave = `${b.id}-${k}`, nombre = nombreDe(b.id, it, k), h = b.id === 'fuerza' ? historial(nombre) : []
-                const ult = h[0], mejor = h.reduce((m, x) => (Number(x.peso) || 0) > (Number(m?.peso) || 0) ? x : m, null)
-                return (
-                  <div key={clave} id={`co-ej-${clave}`} style={{ display:'flex', gap:10, alignItems:'center', padding:'10px 0', borderTop:'1px solid var(--border)', flexWrap:'wrap' }}>
-                    {esHoy && <button type="button" id={`co-hecho-${clave}`} onClick={() => setHecho(p => ({ ...p, [clave]: !p[clave] }))} style={{ width:28, height:28, flexShrink:0, borderRadius:9, display:'grid', placeItems:'center', fontWeight:900, cursor:'pointer', background: hecho[clave] ? 'var(--green)' : 'transparent', border: hecho[clave] ? 'none' : '2px solid rgba(255,255,255,0.18)', color:'#0b0b0b' }}>{hecho[clave] ? '✓' : ''}</button>}
-                    <div style={{ flex:'1 1 200px', minWidth:0 }}>
-                      <div className="co-nombre" style={{ fontSize:14, fontWeight:700, color:'var(--text)' }}>{GRUPOS[it.grupo].e} {nombre}</div>
-                      <div style={{ fontSize:11.5, color:'var(--text3)' }}>{GRUPOS[it.grupo].l}{it.grupo === 'pliometria' ? ` · nivel ${disponibles('pliometria', plan.lugar, NIVEL[nivel] || 2)[(it.base + (eleccion[clave] || 0)) % disponibles('pliometria', plan.lugar, NIVEL[nivel] || 2).length][2]}` : ''}{ult ? ` · Última: ${ult.peso ? ult.peso + ' kg × ' : ''}${ult.reps || '—'}` : ''}{mejor?.peso ? ` · Récord: ${mejor.peso} kg` : ''}</div>
-                    </div>
-                    {esHoy && b.id === 'fuerza' && (
-                      <div style={{ display:'flex', gap:4 }}>
-                        <input inputMode="decimal" placeholder="kg" value={carga[clave]?.peso || ''} onChange={e => setCarga(p => ({ ...p, [clave]: { ...p[clave], peso: e.target.value } }))} style={{ width:54, padding:'6px', borderRadius:8, background:'rgba(255,255,255,0.06)', border:'1px solid var(--border)', color:'var(--text)', fontFamily:'inherit', fontSize:13 }} />
-                        <input inputMode="numeric" placeholder="reps" value={carga[clave]?.reps || ''} onChange={e => setCarga(p => ({ ...p, [clave]: { ...p[clave], reps: e.target.value } }))} style={{ width:54, padding:'6px', borderRadius:8, background:'rgba(255,255,255,0.06)', border:'1px solid var(--border)', color:'var(--text)', fontFamily:'inherit', fontSize:13 }} />
+            <Seccion key={b.id} t={`${bi + 2} · ${b.t}`} sub={dosisDe(b.id)} color={colorBloque(b.id)}>
+              <div className="co-tarjetas" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(160px, 1fr))', gap:10 }}>
+                {b.items.map((it, k) => {
+                  const clave = `${b.id}-${k}`, nombre = nombreDe(b.id, it, k), idx = lista.findIndex(x => x.clave === clave)
+                  return (
+                    <div key={clave} id={`co-ej-${clave}`} onClick={() => setJugar(idx)} style={{ position:'relative', borderRadius:14, overflow:'hidden', cursor:'pointer', background:'rgba(255,255,255,0.03)', border:`1px solid ${hecho[clave] ? 'var(--green)' : 'var(--border)'}` }}>
+                      <ImgEjercicio grupo={it.grupo} nombre={nombre} />
+                      {hecho[clave] && <div style={{ position:'absolute', top:8, right:8, width:26, height:26, borderRadius:999, background:'var(--green)', color:'#0b0b0b', display:'grid', placeItems:'center', fontWeight:900 }}>✓</div>}
+                      <div style={{ padding:'8px 10px 10px' }}>
+                        <div className="co-nombre" style={{ fontSize:13, fontWeight:800, color:'var(--text)', lineHeight:1.25 }}>{nombre}</div>
+                        <div style={{ fontSize:11, color:'var(--text3)', marginTop:2 }}>{GRUPOS[it.grupo].e} {GRUPOS[it.grupo].l}</div>
                       </div>
-                    )}
-                    <button type="button" id={`co-otro-${clave}`} onClick={() => setEleccion(p => ({ ...p, [clave]: (p[clave] || 0) + 1 }))} className="btn" style={{ width:'auto', fontSize:12, padding:'6px 10px', flexShrink:0 }}>Otro →</button>
-                  </div>
-                )
-              })}
+                    </div>
+                  )
+                })}
+              </div>
             </Seccion>
           ))}
+          {jugar != null && (
+            <Jugador lista={lista} inicio={jugar} esHoy={esHoy} hecho={hecho} setHecho={setHecho} carga={carga} setCarga={setCarga}
+              otro={clave => setEleccion(p => ({ ...p, [clave]: (p[clave] || 0) + 1 }))} historial={historial}
+              onCerrar={() => setJugar(null)} onTerminar={clave => { setJugar(null); if (esHoy && !yaHoy) terminar(clave) }} />
+          )}
 
           {esHoy && (
             <div>
               {yaHoy ? <div style={{ fontSize:13, color:'var(--green)' }}>✓ Hoy ya entrenaste: {yaHoy.sesion}</div>
-                : <button id="co-terminar" type="button" className="btn-gold" onClick={terminar}>Terminar sesión</button>}
+                : <button id="co-terminar" type="button" className="btn" onClick={() => terminar()}>Terminar sesión</button>}
               {aviso && <div style={{ fontSize:12.5, marginTop:8, color: aviso.startsWith('✓') ? 'var(--green)' : 'var(--red)' }}>{aviso}</div>}
             </div>
           )}
         </>
       )}
+
+      <Running run={run} esHoy={esHoy} hoy={hoy} running={running} guardarRunning={guardarRunning} carreras={carreras} recargarMarcas={recargarMarcas} semana={semanaRun} />
 
       {entrenos.length > 0 && (
         <Seccion t="Últimos entrenos" sub={`${entrenos.filter(e => e.fecha >= masDias(hoy, -6)).length} en los últimos 7 días`}>
@@ -318,6 +404,48 @@ function Hoy({ plan, nivel, hoy, entrenos, setEntrenos, marcas, recargarMarcas, 
         </Seccion>
       )}
     </>
+  )
+}
+
+// ─── Running: 3 días por semana ───────────────────────────────────────────────
+function Running({ run, esHoy, hoy, running, guardarRunning, carreras, recargarMarcas, semana }) {
+  const [dias, setDias] = useState(running?.dias || 'MJS')
+  const [editar, setEditar] = useState(false)
+  const [km, setKm] = useState(''), [min, setMin] = useState(''), [msg, setMsg] = useState('')
+  const ritmo = (k, m) => k > 0 && m > 0 ? `${Math.floor(m / k)}:${String(Math.round((m / k % 1) * 60)).padStart(2, '0')} min/km` : ''
+  if (!running?.dias || editar) return (
+    <Seccion t="🏃 Running · 3 días por semana" color="#4FC3F7">
+      <div style={{ fontSize:13.5, color:'var(--text2)', marginBottom:10 }}>Escoge tus 3 días. Se reparten solos: <b>intervalos</b> (velocidad), <b>tempo</b> (ritmo fuerte) y <b>fondo</b> (resistencia), y cada semana sube un poco.</div>
+      <Dias valor={dias} onChange={setDias} id="run-dia" />
+      <button id="run-guardar-dias" className="btn-gold" disabled={dias.length !== 3} onClick={async () => { await guardarRunning({ dias, inicio: running?.inicio || hoy }); setEditar(false) }} style={{ marginTop:10, opacity: dias.length === 3 ? 1 : 0.5 }}>{dias.length === 3 ? 'Guardar mis 3 días' : `Escoge 3 días (llevas ${dias.length})`}</button>
+    </Seccion>
+  )
+  if (!run) return null
+  const guardar = async () => {
+    const k = Number(String(km).replace(',', '.')), m = Number(String(min).replace(',', '.'))
+    if (!(k > 0) || !(m > 0)) return setMsg('Pon los km y los minutos')
+    const { error } = await supabase.from('my_space_marcas').insert({ fecha: hoy, tipo:'ejercicio', clave:`Running · ${RUNNING[run.tipo].l}`, valor:k, reps:Math.round(m), nota: ritmo(k, m) })
+    if (error) return setMsg('No se guardó: ' + error.message)
+    setKm(''); setMin(''); setMsg(`✓ ${k} km en ${m} min · ${ritmo(k, m)}`); recargarMarcas()
+  }
+  const yaHoy = carreras.find(c => c.fecha === hoy)
+  const inp = { flex:1, padding:'10px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid var(--border)', color:'var(--text)', fontFamily:'inherit', fontSize:15, textAlign:'center', minWidth:0 }
+  return (
+    <Seccion t={`🏃 Running · ${RUNNING[run.tipo].e} ${RUNNING[run.tipo].l}`} sub={`Semana ${semana} · ~${Math.round(run.minutos)} min`} color="#4FC3F7">
+      <div style={{ fontSize:17, fontWeight:800, color:'var(--text)' }}>{run.titulo}</div>
+      <div style={{ fontSize:12.5, color:'var(--text3)', marginTop:2 }}>{RUNNING[run.tipo].foco}</div>
+      <ol style={{ margin:'10px 0 0', paddingLeft:20, fontSize:13.5, color:'var(--text2)', lineHeight:1.7 }}>{run.pasos.map(p => <li key={p}>{p}</li>)}</ol>
+      {esHoy && (yaHoy ? <div style={{ fontSize:13, color:'var(--green)', marginTop:10 }}>✓ Hoy corriste {Number(yaHoy.valor)} km en {yaHoy.reps} min · {yaHoy.nota}</div> : (
+        <div style={{ display:'flex', gap:8, marginTop:12, flexWrap:'wrap' }}>
+          <input id="run-km" inputMode="decimal" placeholder="km" value={km} onChange={e => setKm(e.target.value)} style={inp} />
+          <input id="run-min" inputMode="numeric" placeholder="minutos" value={min} onChange={e => setMin(e.target.value)} style={inp} />
+          <button id="run-guardar" className="btn-gold" onClick={guardar} style={{ width:'auto', padding:'10px 16px' }}>Guardar carrera</button>
+        </div>
+      ))}
+      {msg && <div style={{ fontSize:12.5, marginTop:8, color: msg.startsWith('✓') ? 'var(--green)' : 'var(--red)' }}>{msg}</div>}
+      {carreras.length > 0 && <div style={{ fontSize:12, color:'var(--text3)', marginTop:10 }}>Últimas: {carreras.slice(0, 4).map(c => `${fechaCorta(c.fecha)} ${Number(c.valor)} km (${c.nota || c.reps + ' min'})`).join(' · ')}</div>}
+      <button onClick={() => setEditar(true)} className="btn" style={{ width:'auto', fontSize:11.5, marginTop:10, padding:'5px 10px' }}>Cambiar días de running</button>
+    </Seccion>
   )
 }
 
@@ -519,4 +647,5 @@ function Alimentacion({ perfil, hoy, irA }) {
     </>
   )
 }
+
 
