@@ -29,7 +29,7 @@ const AREAS = [
   { id:'fiscal',     nombre:'Fiscal',       icono:'🧾' },
   { id:'habitos',    nombre:'Hábitos',      icono:'🔁' },
   { id:'estudios',   nombre:'Estudios',     icono:'🎓', fase:2, trae:'El camino al grado: materias que faltan, comparar seguir en Administración o pasarte a Negocios internacionales, semestre, entregas, notas y pagos.' },
-  { id:'lucia',      nombre:'Lucía',        icono:'👧', fase:2, trae:'Colegio, salud, gastos, fechas importantes, llevarla y recogerla, y los momentos juntos. También tu gente: tus papás, tu hermano, Carlos.' },
+  { id:'lucia',      nombre:'Lucía',        icono:'👧', fase:2, trae:'Colegio, salud, gastos, fechas importantes, llevarla y recogerla, y los momentos juntos. También tu gente: tus papás, tu hermano, tu terapia.' },
   { id:'fitness',    nombre:'Coach',        icono:'💪' },
   { id:'espiritual', nombre:'Espiritual',   icono:'🙏' },
   { id:'diario',     nombre:'Diario',       icono:'📓' },
