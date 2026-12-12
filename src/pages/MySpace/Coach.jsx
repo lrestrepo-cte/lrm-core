@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { OBJETIVOS, LUGARES, armarPlan } from './Ejercicios'
-import { GRUPOS, SESION_GRUPOS, CALENTAMIENTO, PRUEBAS, FRASES, semilla, RUNNING, sesionRunning } from './Banco'
+import { GRUPOS, SESION_GRUPOS, CALENTAMIENTO, PRUEBAS, FRASES, semilla, RUNNING, sesionRunning, LUGARES_DEPORTE, FORMATOS, ritmos, pace } from './Banco'
 import { DIAS, DIA_BASE, hoyISO, letraDe, masDias } from './Rutina'
 import { useAjuste } from './MiDia'
 
@@ -258,18 +258,27 @@ function Hoy({ plan, nivel, running, guardarRunning, hoy, entrenos, setEntrenos,
   const [carga, setCarga] = useState({})         // clave → { peso, reps }
   const [aviso, setAviso] = useState('')
   const [jugar, setJugar] = useState(null)       // índice del ejercicio abierto en modo entreno
-  const d = plan.dias[diaSel] || { tipo:'movilidad' }
+  const [agenda, setAgenda] = useState([])
+  const [nuevoEv, setNuevoEv] = useState(null)
+  const cargarAgenda = () => supabase.from('my_space_agenda_deporte').select('*').gte('fecha', masDias(hoy, -14)).order('fecha').order('hora').then(r => setAgenda(r.data || []))
+  useEffect(() => { cargarAgenda() }, [])
+  const d0 = plan.dias[diaSel] || { tipo:'movilidad' }
   const obj = OBJETIVOS[plan.objetivo] || OBJETIVOS.salud
   const esHoy = diaSel === letraDe(hoy)
   const fechaDia = masDias(hoy, (DIAS.findIndex(x => x[0] === diaSel) - DIAS.findIndex(x => x[0] === letraDe(hoy)) + 7) % 7)
+  const evDia = agenda.filter(e => e.fecha === fechaDia)
+  const partidoAg = evDia.find(e => e.tipo === 'partido')
+  // Un partido agendado manda sobre el plan: ese día no hay gym pesado
+  const d = partidoAg ? { tipo:'futbol', partido:true, agendado: partidoAg } : d0
   const yaHoy = entrenos.find(e => e.fecha === hoy)
   const manana = DIAS[(DIAS.findIndex(x => x[0] === diaSel) + 1) % 7][0]
-  const antesDePartido = !!plan.dias[manana]?.partido
+  const antesDePartido = !!plan.dias[manana]?.partido || agenda.some(e => e.tipo === 'partido' && e.fecha === masDias(fechaDia, 1))
   const diasRun = running?.dias || ''
   const ordenRun = DIAS.map(x => x[0]).filter(l => diasRun.includes(l))
-  const tipoRun = l => ['intervalos', 'tempo', 'fondo'][ordenRun.indexOf(l) % 3]
+  const tipoRun = l => ordenRun.includes(l) ? ['intervalos', 'tempo', 'fondo'][ordenRun.indexOf(l) % 3] : 'fondo'   // carrera agendada fuera de tus días = fondo suave
   const semanaRun = running?.inicio ? Math.floor((new Date(fechaDia) - new Date(running.inicio)) / (7 * 86400000)) + 1 : 1
-  const run = diasRun.includes(diaSel) && plan.dias[diaSel]?.partido !== true ? { tipo: tipoRun(diaSel), ...sesionRunning(tipoRun(diaSel), semanaRun, antesDePartido) } : null
+  const runAg = evDia.find(e => e.tipo === 'running')
+  const run = (diasRun.includes(diaSel) || runAg) && !d.partido ? { tipo: tipoRun(diaSel), ...sesionRunning(tipoRun(diaSel), semanaRun, antesDePartido) } : null
   const carreras = marcas.filter(m => m.tipo === 'ejercicio' && String(m.clave).startsWith('Running'))
   const ses = d.tipo === 'gym' ? armarSesion(d.id, plan.lugar, fechaDia, { nivel: NIVEL[nivel] || 2, antesDePartido }) : null
   const icono = x => x.tipo === 'gym' ? '🏋️' : x.tipo === 'futbol' ? (x.partido ? '🏆' : '⚽') : '🧘'
@@ -305,11 +314,13 @@ function Hoy({ plan, nivel, running, guardarRunning, hoy, entrenos, setEntrenos,
           <button key={l} type="button" id={`co-dia-${l}`} onClick={() => setDiaSel(l)} style={{ padding:'8px 2px', borderRadius:12, fontFamily:'inherit', cursor:'pointer', textAlign:'center', minWidth:0,
             background: on ? `${AZUL}26` : 'rgba(255,255,255,0.03)', border:`1px solid ${on ? AZUL + '66' : l === letraDe(hoy) ? 'var(--gold)' : 'var(--border)'}`, color: on ? AZUL : 'var(--text2)' }}>
             <div style={{ fontSize:11, fontWeight:800 }}>{nombre.slice(0, 3)}</div>
-            <div style={{ fontSize:20 }}>{icono(x)}{diasRun.includes(l) && <span style={{ fontSize:13, marginLeft:2 }}>🏃</span>}</div>
+            <div style={{ fontSize:20 }}>{icono(x)}{diasRun.includes(l) && <span style={{ fontSize:13, marginLeft:2 }}>🏃</span>}{agenda.some(e => e.tipo === 'partido' && e.fecha === masDias(hoy, (DIAS.findIndex(y => y[0] === l) - DIAS.findIndex(y => y[0] === letraDe(hoy)) + 7) % 7)) && <span style={{ fontSize:13, marginLeft:2 }}>⚽</span>}</div>
             <div style={{ fontSize:9.5, color:'var(--text3)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{x.tipo === 'gym' ? ({ A:'Empuje', B:'Tirón', S:'Superior', P:'Pierna', Q:'Prevención', F:'Completo' }[x.id] || 'Gym') : x.tipo === 'futbol' ? (x.partido ? 'Partido' : 'Fútbol') : 'Movilidad'}</div>
           </button>
         ) })}
       </div>
+
+      <AgendaDia fecha={fechaDia} eventos={evDia} proximos={agenda.filter(e => e.fecha >= hoy && e.fecha !== fechaDia).slice(0, 4)} recargar={cargarAgenda} />
 
       {esHoy && diasSinPrueba !== 0 && (diasSinPrueba == null || diasSinPrueba >= 21) && (
         <div className="panel" style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, borderColor:`${ORO}66` }}>
@@ -321,6 +332,7 @@ function Hoy({ plan, nivel, running, guardarRunning, hoy, entrenos, setEntrenos,
       {d.tipo === 'futbol' && (
         <Seccion t={d.partido ? '🏆 Día de partido' : '⚽ Día de fútbol'}>
           <div style={{ fontSize:15, color:'var(--text)', fontWeight:700, marginBottom:6 }}>Luis, hoy la cancha es tu gym.</div>
+          {d.agendado && <div style={{ fontSize:14, color:ORO, fontWeight:700, marginBottom:8 }}>📍 {d.agendado.lugar || 'Cancha'} · {hora12(d.agendado.hora)}{d.agendado.detalle ? ` · ${d.agendado.detalle}` : ''}{d.agendado.duracion ? ` · ${d.agendado.duracion} min` : ''}</div>}
           <ul style={{ margin:0, paddingLeft:18, fontSize:13.5, color:'var(--text2)', lineHeight:1.8 }}>
             <li>Antes: 10 min de trote, movilidad de cadera, skipping y 4 aceleraciones cortas.</li>
             <li>Comida 2–3 horas antes, con carbohidrato; agua todo el día.</li>
@@ -391,7 +403,7 @@ function Hoy({ plan, nivel, running, guardarRunning, hoy, entrenos, setEntrenos,
         </>
       )}
 
-      <Running run={run} esHoy={esHoy} hoy={hoy} running={running} guardarRunning={guardarRunning} carreras={carreras} recargarMarcas={recargarMarcas} semana={semanaRun} />
+      <Running run={run} evento={runAg} cooper={marcas.filter(m => m.tipo === 'prueba' && m.clave === 'cooper').reduce((a, m) => Math.max(a, Number(m.valor) || 0), 0)} esHoy={esHoy} hoy={hoy} running={running} guardarRunning={guardarRunning} carreras={carreras} recargarMarcas={recargarMarcas} semana={semanaRun} />
 
       {entrenos.length > 0 && (
         <Seccion t="Últimos entrenos" sub={`${entrenos.filter(e => e.fecha >= masDias(hoy, -6)).length} en los últimos 7 días`}>
@@ -407,17 +419,77 @@ function Hoy({ plan, nivel, running, guardarRunning, hoy, entrenos, setEntrenos,
   )
 }
 
+// ─── Agenda deportiva: partidos y carreras con lugar y hora ───────────────────
+const hora12 = h => { if (!h) return ''; const [a, b] = String(h).split(':').map(Number); return `${((a + 11) % 12) + 1}:${String(b || 0).padStart(2, '0')} ${a >= 12 ? 'pm' : 'am'}` }
+function AgendaDia({ fecha, eventos, proximos, recargar }) {
+  const [f, setF] = useState(null)
+  const nuevo = tipo => setF({ tipo, fecha, hora: tipo === 'partido' ? '20:00' : '18:00', duracion: 60, lugar:'', detalle: tipo === 'partido' ? 'Fútbol 9' : '', notas:'' })
+  const guardar = async () => {
+    const { error } = await supabase.from('my_space_agenda_deporte').insert({ ...f, duracion: Number(f.duracion) || null, lugar: f.lugar.trim() || null, detalle: f.detalle.trim() || null, notas: f.notas.trim() || null })
+    if (error) return alert(/does not exist|schema cache/.test(error.message) ? 'Falta correr el SQL 42 en Supabase' : error.message)
+    setF(null); recargar()
+  }
+  const borrar = async e => { await supabase.from('my_space_agenda_deporte').delete().eq('id', e.id); recargar() }
+  const fila = e => (
+    <div key={e.id} style={{ display:'flex', gap:10, alignItems:'center', padding:'8px 0', borderTop:'1px solid var(--border)' }}>
+      <div style={{ fontSize:20 }}>{e.tipo === 'partido' ? '⚽' : e.tipo === 'running' ? '🏃' : '📌'}</div>
+      <div style={{ flex:1, minWidth:0 }}>
+        <div style={{ fontSize:14, fontWeight:700, color:'var(--text)' }}>{e.detalle || (e.tipo === 'partido' ? 'Partido' : 'Running')} · {hora12(e.hora)}</div>
+        <div style={{ fontSize:12, color:'var(--text3)' }}>{e.fecha !== fecha ? `${fechaCorta(e.fecha)} · ` : ''}{e.lugar || ''}{e.duracion ? ` · ${e.duracion} min` : ''}{e.notas ? ` · ${e.notas}` : ''}</div>
+      </div>
+      <button onClick={() => borrar(e)} style={{ background:'none', border:'none', color:'var(--text4)', cursor:'pointer', fontSize:16 }}>×</button>
+    </div>
+  )
+  const chip = (v, on, fn) => <button key={v} type="button" onClick={fn} style={{ padding:'6px 10px', borderRadius:999, fontFamily:'inherit', fontSize:12, fontWeight:700, cursor:'pointer', background: on ? `${AZUL}26` : 'rgba(255,255,255,0.03)', color: on ? AZUL : 'var(--text2)', border:`1px solid ${on ? AZUL + '66' : 'var(--border)'}` }}>{v}</button>
+  return (
+    <div className="panel">
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, flexWrap:'wrap' }}>
+        <div style={{ fontSize:12, fontWeight:800, letterSpacing:1.5, color:AZUL, textTransform:'uppercase' }}>📅 Agenda deportiva · {fechaCorta(fecha)}</div>
+        <div style={{ display:'flex', gap:6 }}>
+          <button id="ag-partido" className="btn" style={{ width:'auto', fontSize:12, padding:'6px 10px' }} onClick={() => nuevo('partido')}>+ ⚽ Partido</button>
+          <button id="ag-running" className="btn" style={{ width:'auto', fontSize:12, padding:'6px 10px' }} onClick={() => nuevo('running')}>+ 🏃 Carrera</button>
+        </div>
+      </div>
+      {!eventos.length && !f && <div style={{ fontSize:12.5, color:'var(--text4)', marginTop:8 }}>Nada agendado este día.</div>}
+      {eventos.map(fila)}
+      {f && (
+        <div style={{ marginTop:10, padding:12, borderRadius:12, background:'rgba(255,255,255,0.03)', border:'1px solid var(--border)', display:'flex', flexDirection:'column', gap:8 }}>
+          <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+            <input id="ag-fecha" type="date" value={f.fecha} onChange={e => setF(p => ({ ...p, fecha:e.target.value }))} style={{ ...iStyle, flex:'1 1 140px', marginTop:0 }} />
+            <input id="ag-hora" type="time" value={f.hora} onChange={e => setF(p => ({ ...p, hora:e.target.value }))} style={{ ...iStyle, flex:'1 1 110px', marginTop:0 }} />
+            <input id="ag-dur" inputMode="numeric" value={f.duracion} onChange={e => setF(p => ({ ...p, duracion:e.target.value }))} placeholder="min" style={{ ...iStyle, flex:'0 0 80px', marginTop:0 }} />
+          </div>
+          <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>{LUGARES_DEPORTE[f.tipo]?.map(l => chip(l, f.lugar === l, () => setF(p => ({ ...p, lugar:l }))))}</div>
+          <input id="ag-lugar" value={f.lugar} onChange={e => setF(p => ({ ...p, lugar:e.target.value }))} placeholder="Lugar (o escoge arriba)" style={{ ...iStyle, marginTop:0 }} />
+          {f.tipo === 'partido' && <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>{FORMATOS.map(x => chip(x, f.detalle === x, () => setF(p => ({ ...p, detalle:x }))))}</div>}
+          <input value={f.notas} onChange={e => setF(p => ({ ...p, notas:e.target.value }))} placeholder={f.tipo === 'partido' ? 'Notas: con quién, torneo, amistoso…' : 'Notas: con quién, distancia que quieres hacer…'} style={{ ...iStyle, marginTop:0 }} />
+          <div style={{ display:'flex', gap:8 }}>
+            <button id="ag-guardar" className="btn-gold" onClick={guardar} style={{ flex:1 }}>Agendar</button>
+            <button className="btn" onClick={() => setF(null)} style={{ width:'auto' }}>Cancelar</button>
+          </div>
+        </div>
+      )}
+      {proximos.length > 0 && <div style={{ marginTop:10 }}><div style={{ fontSize:11, color:'var(--text4)', marginBottom:2 }}>Próximos</div>{proximos.map(fila)}</div>}
+    </div>
+  )
+}
+
 // ─── Running: 3 días por semana ───────────────────────────────────────────────
-function Running({ run, esHoy, hoy, running, guardarRunning, carreras, recargarMarcas, semana }) {
+function Running({ run, evento, esHoy, hoy, running, guardarRunning, carreras, recargarMarcas, semana, cooper }) {
   const [dias, setDias] = useState(running?.dias || 'MJS')
   const [editar, setEditar] = useState(false)
   const [km, setKm] = useState(''), [min, setMin] = useState(''), [msg, setMsg] = useState('')
+  const [min5k, setMin5k] = useState(running?.min5k || '')
+  const rt = ritmos({ min5k: running?.min5k, cooper })
+  const zona = run ? (run.titulo.startsWith('Rodaje') ? rt?.facil : rt?.[run.tipo === 'fondo' ? 'facil' : run.tipo]) : null
   const ritmo = (k, m) => k > 0 && m > 0 ? `${Math.floor(m / k)}:${String(Math.round((m / k % 1) * 60)).padStart(2, '0')} min/km` : ''
   if (!running?.dias || editar) return (
     <Seccion t="🏃 Running · 3 días por semana" color="#4FC3F7">
       <div style={{ fontSize:13.5, color:'var(--text2)', marginBottom:10 }}>Escoge tus 3 días. Se reparten solos: <b>intervalos</b> (velocidad), <b>tempo</b> (ritmo fuerte) y <b>fondo</b> (resistencia), y cada semana sube un poco.</div>
       <Dias valor={dias} onChange={setDias} id="run-dia" />
-      <button id="run-guardar-dias" className="btn-gold" disabled={dias.length !== 3} onClick={async () => { await guardarRunning({ dias, inicio: running?.inicio || hoy }); setEditar(false) }} style={{ marginTop:10, opacity: dias.length === 3 ? 1 : 0.5 }}>{dias.length === 3 ? 'Guardar mis 3 días' : `Escoge 3 días (llevas ${dias.length})`}</button>
+      <div style={{ marginTop:12, fontSize:13, color:'var(--text2)' }}>Tu ritmo: ¿en cuántos minutos corres <b>5 km</b>? (si no sabes, déjalo vacío y uso tu prueba de Cooper de Récords)</div>
+      <input id="run-5k" inputMode="decimal" value={min5k} onChange={e => setMin5k(e.target.value)} placeholder="Ej: 30" style={{ ...iStyle, maxWidth:140 }} />
+      <button id="run-guardar-dias" className="btn-gold" disabled={dias.length !== 3} onClick={async () => { await guardarRunning({ dias, inicio: running?.inicio || hoy, min5k: Number(String(min5k).replace(',', '.')) || null }); setEditar(false) }} style={{ marginTop:10, opacity: dias.length === 3 ? 1 : 0.5 }}>{dias.length === 3 ? 'Guardar mis 3 días' : `Escoge 3 días (llevas ${dias.length})`}</button>
     </Seccion>
   )
   if (!run) return null
@@ -426,7 +498,8 @@ function Running({ run, esHoy, hoy, running, guardarRunning, carreras, recargarM
     if (!(k > 0) || !(m > 0)) return setMsg('Pon los km y los minutos')
     const { error } = await supabase.from('my_space_marcas').insert({ fecha: hoy, tipo:'ejercicio', clave:`Running · ${RUNNING[run.tipo].l}`, valor:k, reps:Math.round(m), nota: ritmo(k, m) })
     if (error) return setMsg('No se guardó: ' + error.message)
-    setKm(''); setMin(''); setMsg(`✓ ${k} km en ${m} min · ${ritmo(k, m)}`); recargarMarcas()
+    const p = m / k, enZona = zona ? (p >= zona[0] - 0.05 && p <= zona[1] + 0.05 ? ' · ✅ en tu zona' : p < zona[0] ? ' · ⚡ más rápido que el objetivo' : ' · un poco más lento que el objetivo') : ''
+    setKm(''); setMin(''); setMsg(`✓ ${k} km en ${m} min · ${ritmo(k, m)}${enZona}`); recargarMarcas()
   }
   const yaHoy = carreras.find(c => c.fecha === hoy)
   const inp = { flex:1, padding:'10px', borderRadius:10, background:'rgba(255,255,255,0.06)', border:'1px solid var(--border)', color:'var(--text)', fontFamily:'inherit', fontSize:15, textAlign:'center', minWidth:0 }
@@ -434,6 +507,12 @@ function Running({ run, esHoy, hoy, running, guardarRunning, carreras, recargarM
     <Seccion t={`🏃 Running · ${RUNNING[run.tipo].e} ${RUNNING[run.tipo].l}`} sub={`Semana ${semana} · ~${Math.round(run.minutos)} min`} color="#4FC3F7">
       <div style={{ fontSize:17, fontWeight:800, color:'var(--text)' }}>{run.titulo}</div>
       <div style={{ fontSize:12.5, color:'var(--text3)', marginTop:2 }}>{RUNNING[run.tipo].foco}</div>
+      {evento && <div style={{ fontSize:14, color:ORO, fontWeight:700, marginTop:6 }}>📍 {evento.lugar || 'Running'} · {hora12(evento.hora)}{evento.notas ? ` · ${evento.notas}` : ''}</div>}
+      {zona ? <div style={{ display:'flex', gap:10, flexWrap:'wrap', marginTop:8 }}>
+          <div style={{ padding:'6px 10px', borderRadius:10, background:'#4FC3F71f', border:'1px solid #4FC3F766', fontSize:13, color:'#4FC3F7', fontWeight:800 }}>🎯 {run.tipo === 'intervalos' && !run.titulo.startsWith('Rodaje') ? 'En lo fuerte' : 'Ritmo'}: {pace(zona[0])}–{pace(zona[1])} min/km</div>
+          {run.tipo === 'intervalos' && rt && !run.titulo.startsWith('Rodaje') && <div style={{ padding:'6px 10px', borderRadius:10, background:'rgba(255,255,255,0.04)', border:'1px solid var(--border)', fontSize:12.5, color:'var(--text2)' }}>Recuperación: {pace(rt.facil[1])} o caminando</div>}
+        </div>
+        : <div style={{ fontSize:12, color:'var(--text4)', marginTop:6 }}>Pon tu tiempo de 5 km (o haz la prueba de Cooper) para ver tu ritmo objetivo.</div>}
       <ol style={{ margin:'10px 0 0', paddingLeft:20, fontSize:13.5, color:'var(--text2)', lineHeight:1.7 }}>{run.pasos.map(p => <li key={p}>{p}</li>)}</ol>
       {esHoy && (yaHoy ? <div style={{ fontSize:13, color:'var(--green)', marginTop:10 }}>✓ Hoy corriste {Number(yaHoy.valor)} km en {yaHoy.reps} min · {yaHoy.nota}</div> : (
         <div style={{ display:'flex', gap:8, marginTop:12, flexWrap:'wrap' }}>
@@ -444,7 +523,7 @@ function Running({ run, esHoy, hoy, running, guardarRunning, carreras, recargarM
       ))}
       {msg && <div style={{ fontSize:12.5, marginTop:8, color: msg.startsWith('✓') ? 'var(--green)' : 'var(--red)' }}>{msg}</div>}
       {carreras.length > 0 && <div style={{ fontSize:12, color:'var(--text3)', marginTop:10 }}>Últimas: {carreras.slice(0, 4).map(c => `${fechaCorta(c.fecha)} ${Number(c.valor)} km (${c.nota || c.reps + ' min'})`).join(' · ')}</div>}
-      <button onClick={() => setEditar(true)} className="btn" style={{ width:'auto', fontSize:11.5, marginTop:10, padding:'5px 10px' }}>Cambiar días de running</button>
+      <button onClick={() => setEditar(true)} className="btn" style={{ width:'auto', fontSize:11.5, marginTop:10, padding:'5px 10px' }}>Cambiar días y ritmo</button>
     </Seccion>
   )
 }
@@ -647,5 +726,6 @@ function Alimentacion({ perfil, hoy, irA }) {
     </>
   )
 }
+
 
 

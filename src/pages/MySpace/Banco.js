@@ -145,3 +145,15 @@ export function sesionRunning(tipo, semana = 1, suave = false) {
   const t = sube(25, 4, 70)
   return { titulo:`${t} min de fondo`, pasos:[`${t} min a ritmo suave y constante (5 de 10), que puedas conversar`, 'Si te cansas, camina 1 min y sigue: lo importante es el tiempo', 'Estiramiento 5–10 min'], minutos: t + 8 }
 }
+// Ritmos de running a partir de tu 5K (o de tu prueba de Cooper). Devuelve min/km.
+export const LUGARES_DEPORTE = {
+  partido: ['Cancha La Enseñanza', 'Cancha sintética', 'Estadio / cancha 11'],
+  running: ['Malecón de Barranquilla', 'Ciénaga de Mallorquín', 'Trote urbano', 'Pista atlética'],
+}
+export const FORMATOS = ['Fútbol 5', 'Fútbol 7', 'Fútbol 8', 'Fútbol 9', 'Fútbol 11']
+export function ritmos({ min5k, cooper } = {}) {
+  let p = Number(min5k) > 0 ? Number(min5k) / 5 : Number(cooper) > 0 ? (12 / (Number(cooper) / 1000)) * 1.06 : null
+  if (!p) return null
+  return { base: p, facil: [p + 1.3, p + 1.9], tempo: [p + 0.25, p + 0.45], intervalos: [p - 0.25, p] }
+}
+export const pace = m => { const t = Math.round(m * 60); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` }
