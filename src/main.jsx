@@ -29,10 +29,20 @@ else if (appCorp) {
   document.title = 'LRM Corp'
 }
 // La app instalada ya no se fuerza a LRM Trade: sin destino abre LRM Corp (las tres puertas)
+// La página es de LRM Corp por defecto (logo e ícono). El link directo de LRM Trade se instala como LRM Trade.
+if (/^#\/lrm-trade\b/.test(window.location.hash) && !appCorp) {
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/manifest.webmanifest')
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', 'LRM Trade')
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', '/apple-touch-icon.png')
+  document.querySelector('link[rel="icon"]')?.setAttribute('href', '/favicon.png')
+  document.title = 'LRM Trade Consulting'
+}
 // En el portal, el "Agregar a inicio" instala la app de clientes (no la de LRM Trade)
 if (/^#\/clientes\b/.test(window.location.hash)) {
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/manifest-clientes.webmanifest')
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', 'LRM Clientes')
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', '/apple-touch-icon.png')   // los clientes ven el logo de LRM Trade
+  document.title = 'LRM Trade · Clientes'
   try { if (esAppInstalada()) localStorage.setItem('lrm_app', 'clientes') } catch { /* sin almacenamiento */ }
 }
 
@@ -52,4 +62,5 @@ createRoot(document.getElementById('root')).render(
     )}
   </StrictMode>,
 )
+
 
