@@ -729,3 +729,43 @@ function Alimentacion({ perfil, hoy, irA }) {
 
 
 
+
+// ─── Para la Matriz: lo deportivo de hoy y lo que viene ───────────────────────
+export function DeporteHoy({ irA }) {
+  const hoy = hoyISO()
+  const [ev, setEv] = useState(null)
+  const [coach, setCoach] = useState(null)
+  const [entreno, setEntreno] = useState(null)
+  useEffect(() => {
+    supabase.from('my_space_agenda_deporte').select('*').gte('fecha', hoy).lte('fecha', masDias(hoy, 7)).order('fecha').order('hora').then(r => setEv(r.error ? [] : (r.data || [])))
+    supabase.from('my_space_ajustes').select('valor').eq('clave', 'coach').maybeSingle().then(r => setCoach(r.data?.valor || null))
+    supabase.from('my_space_entrenos').select('sesion').eq('fecha', hoy).limit(1).then(r => setEntreno(r.data?.[0] || null))
+  }, [])
+  if (ev === null) return null
+  const plan = coach?.plan, l = letraDe(hoy), dia = plan?.dias?.[l]
+  const partidoHoy = ev.find(e => e.fecha === hoy && e.tipo === 'partido')
+  const runHoy = ev.find(e => e.fecha === hoy && e.tipo === 'running') || (coach?.running?.dias?.includes(l) && !partidoHoy ? { tipo:'running' } : null)
+  const gym = !partidoHoy && dia?.tipo === 'gym' ? SESION_GRUPOS[dia.id]?.titulo : null
+  const proximos = ev.filter(e => e.fecha !== hoy).slice(0, 3)
+  if (!plan && !ev.length) return null
+  const linea = (ic, t, sub, color = 'var(--text)') => (
+    <div style={{ display:'flex', gap:10, alignItems:'center', padding:'7px 0', borderTop:'1px solid var(--border)' }}>
+      <div style={{ fontSize:20 }}>{ic}</div>
+      <div style={{ flex:1, minWidth:0 }}><div style={{ fontSize:14, fontWeight:700, color }}>{t}</div>{sub && <div style={{ fontSize:12, color:'var(--text3)' }}>{sub}</div>}</div>
+    </div>
+  )
+  return (
+    <div className="panel" id="matriz-deporte" onClick={() => irA?.('fitness')} style={{ cursor:'pointer' }}>
+      <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:4 }}>
+        <div style={{ fontSize:12, fontWeight:800, letterSpacing:1.5, color:AZUL, textTransform:'uppercase' }}>💪 Deporte · hoy</div>
+        <div style={{ fontSize:11.5, color:'var(--text3)' }}>Abrir Coach →</div>
+      </div>
+      {partidoHoy && linea('⚽', `${partidoHoy.detalle || 'Partido'} · ${hora12(partidoHoy.hora)}`, [partidoHoy.lugar, partidoHoy.duracion && `${partidoHoy.duracion} min`].filter(Boolean).join(' · '), ORO)}
+      {gym && linea('🏋️', `Gym: ${gym}`, entreno ? '✓ Ya entrenaste hoy' : 'Fuerza + core', entreno ? 'var(--green)' : 'var(--text)')}
+      {runHoy && linea('🏃', `Running${runHoy.hora ? ` · ${hora12(runHoy.hora)}` : ''}`, runHoy.lugar || 'Según tu plan de la semana')}
+      {!partidoHoy && !gym && !runHoy && linea('🧘', 'Recuperación activa', '20 min de movilidad y core suave')}
+      {proximos.length > 0 && <div style={{ fontSize:12, color:'var(--text3)', marginTop:8 }}>Próximos: {proximos.map(e => `${e.tipo === 'partido' ? '⚽' : '🏃'} ${fechaCorta(e.fecha)} ${hora12(e.hora)}${e.lugar ? ' · ' + e.lugar : ''}`).join('  ·  ')}</div>}
+    </div>
+  )
+}
+

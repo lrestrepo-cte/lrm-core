@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 import Plata from './MySpace/Plata'
 import Habitos from './MySpace/Habitos'
 import MiDia, { useAjuste, useReloj } from './MySpace/MiDia'
-import Coach from './MySpace/Coach'
+import Coach, { DeporteHoy } from './MySpace/Coach'
 import { armarDia, ahoraEn, hora12 } from './MySpace/Rutina'
 import { RegistroRapido, useOrden, useCuentas } from './MySpace/Cuentas'
 import Negocios from './MySpace/Negocios'
@@ -235,6 +235,7 @@ function Hoy({ irA }) {
 
       <AhoraCard irA={irA} />
 
+      <DeporteHoy irA={irA} />
       <ProximosPagos irA={irA} />
 
       <Negocios onCambio={() => { setVuelta(v => v + 1); recargarCuentas(); recargarOrden() }} />
@@ -427,5 +428,6 @@ export default function MySpace() {
     </div>
   )
 }
+
 
 
