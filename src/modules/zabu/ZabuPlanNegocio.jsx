@@ -151,7 +151,6 @@ const DEFAULTS = {
       { concepto:'Insumos indirectos',                   monto:1600000 },
       { concepto:'Nómina operativa (cocinero+ayudante)', monto:4500000 },
       { concepto:'Pago Luis (socio)',                    monto:2000000 },
-      { concepto:'Pago Emelyn (socia)',                  monto:2000000 },
     ],
     marketingGlobal: 3000000,
   },
@@ -179,7 +178,6 @@ const DEFAULTS = {
   ],
   equipo: [
     { nombre:'Luis Restrepo', rol:'Director Comercial / Fundador', resp:'Estrategia, finanzas, operación general, aprobaciones.' },
-    { nombre:'Emelyn Mendoza', rol:'Directora de Compras y Visual', resp:'Proveedores, imagen de marca, presentación del producto.' },
     { nombre:'Por contratar', rol:'Operador Carrito 1', resp:'Operación diaria, atención al cliente, ventas.' },
     { nombre:'Por contratar', rol:'Apoyo carrito', resp:'Armado, caja, reabastecimiento.' },
   ],
@@ -338,7 +336,7 @@ function PDFTemplate({ datos }) {
         <div style={{ width:60, height:2, background:'#C9A84C', marginBottom:40 }} />
         <div style={{ fontSize:26, fontWeight:800, color:'white', marginBottom:8 }}>Plan Maestro de Negocio</div>
         <div style={{ fontSize:14, color:'rgba(255,255,255,0.5)', marginBottom:60 }}>15 módulos · Barranquilla · 2026</div>
-        <div style={{ fontSize:12, color:'rgba(255,255,255,0.4)' }}>{d.resumen.ciudad}, Colombia · {new Date().toLocaleDateString('es-CO',{month:'long',year:'numeric'})}<br/>Preparado por: Luis Restrepo &amp; Emelyn Mendoza</div>
+        <div style={{ fontSize:12, color:'rgba(255,255,255,0.4)' }}>{d.resumen.ciudad}, Colombia · {new Date().toLocaleDateString('es-CO',{month:'long',year:'numeric'})}<br/>Preparado por: Luis Restrepo</div>
       </div>
       <Page num={2}>
         <div style={s.h2}>Módulo 1 · Resumen Ejecutivo</div>
@@ -1266,3 +1264,4 @@ export default function ZabuPlanNegocio() {
     </div>
   )
 }
+

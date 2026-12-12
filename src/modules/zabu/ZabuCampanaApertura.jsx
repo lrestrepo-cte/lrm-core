@@ -25,37 +25,37 @@ const PISTAS = [
 
 const TAREAS_INICIALES = [
   // Producto / Receta
-  { pista:'producto',    nombre:'Fijar gramajes y receta final ZABÚ',     fecha_inicio:'2026-06-18', fecha_fin:'2026-06-28', estado:'pendiente', responsable:'Luis / Emelyn', orden:1 },
+  { pista:'producto',    nombre:'Fijar gramajes y receta final ZABÚ',     fecha_inicio:'2026-06-18', fecha_fin:'2026-06-28', estado:'pendiente', responsable:'Luis', orden:1 },
   { pista:'producto',    nombre:'Calcular costo real terminado',          fecha_inicio:'2026-06-22', fecha_fin:'2026-07-02', estado:'pendiente', responsable:'Luis', orden:2 },
-  { pista:'producto',    nombre:'Validar tiempo de armado (<90s)',        fecha_inicio:'2026-07-01', fecha_fin:'2026-07-10', estado:'pendiente', responsable:'Emelyn', orden:3 },
+  { pista:'producto',    nombre:'Validar tiempo de armado (<90s)',        fecha_inicio:'2026-07-01', fecha_fin:'2026-07-10', estado:'pendiente', responsable:'Luis', orden:3 },
   { pista:'producto',    nombre:'Pruebas piloto con clientes reales',     fecha_inicio:'2026-08-15', fecha_fin:'2026-08-30', estado:'pendiente', responsable:'Equipo', orden:4 },
   // Fotografía
   { pista:'fotografia',  nombre:'Sesión de fotos de producto (estudio)',  fecha_inicio:'2026-07-15', fecha_fin:'2026-07-20', estado:'pendiente', responsable:'Fotógrafo', orden:1 },
   { pista:'fotografia',  nombre:'Sesión cross-section (corte transversal)',fecha_inicio:'2026-07-20', fecha_fin:'2026-07-25', estado:'pendiente', responsable:'Fotógrafo', orden:2 },
   { pista:'fotografia',  nombre:'Banco de contenido para redes (30 días)',fecha_inicio:'2026-07-25', fecha_fin:'2026-08-10', estado:'pendiente', responsable:'Fotógrafo / Diseñador', orden:3 },
   // Expectativa / Redes
-  { pista:'expectativa', nombre:'Crear @zabuhotdogs en Instagram y TikTok', fecha_inicio:'2026-06-20', fecha_fin:'2026-06-22', estado:'pendiente', responsable:'Emelyn', orden:1 },
+  { pista:'expectativa', nombre:'Crear @zabuhotdogs en Instagram y TikTok', fecha_inicio:'2026-06-20', fecha_fin:'2026-06-22', estado:'pendiente', responsable:'Luis', orden:1 },
   { pista:'expectativa', nombre:'Comprar dominio zabuhotdogs.com',        fecha_inicio:'2026-06-20', fecha_fin:'2026-06-22', estado:'pendiente', responsable:'Luis', orden:2 },
   { pista:'expectativa', nombre:'Contenido "detrás de cámaras" (construcción)', fecha_inicio:'2026-07-01', fecha_fin:'2026-08-30', estado:'pendiente', responsable:'Diseñador', orden:3 },
-  { pista:'expectativa', nombre:'Contactar influenciadores gastronómicos locales', fecha_inicio:'2026-08-01', fecha_fin:'2026-08-20', estado:'pendiente', responsable:'Emelyn', orden:4 },
+  { pista:'expectativa', nombre:'Contactar influenciadores gastronómicos locales', fecha_inicio:'2026-08-01', fecha_fin:'2026-08-20', estado:'pendiente', responsable:'Luis', orden:4 },
   { pista:'expectativa', nombre:'Cuenta regresiva en redes (últimos 7 días)', fecha_inicio:'2026-09-08', fecha_fin:'2026-09-14', estado:'pendiente', responsable:'Diseñador', orden:5 },
   { pista:'expectativa', nombre:'🚀 Lanzamiento — evento de apertura',     fecha_inicio:'2026-09-15', fecha_fin:'2026-09-15', estado:'pendiente', responsable:'Equipo completo', orden:6 },
   // Montaje / Carrito
   { pista:'montaje',     nombre:'Diseño y fabricación del carrito',       fecha_inicio:'2026-06-25', fecha_fin:'2026-08-05', estado:'pendiente', responsable:'Proveedor carrito', orden:1 },
-  { pista:'montaje',     nombre:'Compra de equipos de cocina',            fecha_inicio:'2026-07-01', fecha_fin:'2026-07-20', estado:'pendiente', responsable:'Emelyn', orden:2 },
+  { pista:'montaje',     nombre:'Compra de equipos de cocina',            fecha_inicio:'2026-07-01', fecha_fin:'2026-07-20', estado:'pendiente', responsable:'Luis', orden:2 },
   { pista:'montaje',     nombre:'Diseño de uniformes',                    fecha_inicio:'2026-07-10', fecha_fin:'2026-07-25', estado:'pendiente', responsable:'Diseñador', orden:3 },
   { pista:'montaje',     nombre:'Producción de uniformes',                fecha_inicio:'2026-07-25', fecha_fin:'2026-08-15', estado:'pendiente', responsable:'Proveedor textil', orden:4 },
   { pista:'montaje',     nombre:'Montaje final del carrito en ubicación', fecha_inicio:'2026-09-05', fecha_fin:'2026-09-14', estado:'pendiente', responsable:'Equipo', orden:5 },
   // Operaciones
   { pista:'operaciones', nombre:'Definir ubicación exacta del carrito',   fecha_inicio:'2026-06-18', fecha_fin:'2026-07-05', estado:'pendiente', responsable:'Luis', orden:1 },
   { pista:'operaciones', nombre:'Trámites de permisos y legalización',    fecha_inicio:'2026-07-01', fecha_fin:'2026-08-15', estado:'pendiente', responsable:'Luis', orden:2 },
-  { pista:'operaciones', nombre:'Contratar y capacitar operador',         fecha_inicio:'2026-08-01', fecha_fin:'2026-08-25', estado:'pendiente', responsable:'Luis / Emelyn', orden:3 },
+  { pista:'operaciones', nombre:'Contratar y capacitar operador',         fecha_inicio:'2026-08-01', fecha_fin:'2026-08-25', estado:'pendiente', responsable:'Luis', orden:3 },
   { pista:'operaciones', nombre:'Definir tasa de conversión a combo objetivo', fecha_inicio:'2026-08-15', fecha_fin:'2026-08-30', estado:'pendiente', responsable:'Luis', orden:4 },
   { pista:'operaciones', nombre:'Soft launch — prueba con público reducido', fecha_inicio:'2026-09-08', fecha_fin:'2026-09-13', estado:'pendiente', responsable:'Equipo', orden:5 },
   // Proveedores
-  { pista:'proveedores', nombre:'Cotizar carrito (mín. 3 proveedores)',   fecha_inicio:'2026-06-18', fecha_fin:'2026-06-28', estado:'pendiente', responsable:'Emelyn', orden:1 },
-  { pista:'proveedores', nombre:'Cotizar insumos (pan, salchicha, salsas)', fecha_inicio:'2026-06-20', fecha_fin:'2026-07-05', estado:'pendiente', responsable:'Emelyn', orden:2 },
-  { pista:'proveedores', nombre:'Cotizar uniformes y empaques',           fecha_inicio:'2026-07-01', fecha_fin:'2026-07-15', estado:'pendiente', responsable:'Emelyn', orden:3 },
+  { pista:'proveedores', nombre:'Cotizar carrito (mín. 3 proveedores)',   fecha_inicio:'2026-06-18', fecha_fin:'2026-06-28', estado:'pendiente', responsable:'Luis', orden:1 },
+  { pista:'proveedores', nombre:'Cotizar insumos (pan, salchicha, salsas)', fecha_inicio:'2026-06-20', fecha_fin:'2026-07-05', estado:'pendiente', responsable:'Luis', orden:2 },
+  { pista:'proveedores', nombre:'Cotizar uniformes y empaques',           fecha_inicio:'2026-07-01', fecha_fin:'2026-07-15', estado:'pendiente', responsable:'Luis', orden:3 },
   { pista:'proveedores', nombre:'Cerrar contratos de suministro',         fecha_inicio:'2026-08-01', fecha_fin:'2026-08-20', estado:'pendiente', responsable:'Luis', orden:4 },
 ]
 
@@ -503,7 +503,7 @@ export default function ZabuCampanaApertura() {
             </div>
             <div style={{ marginBottom:20 }}>
               <div style={{ fontSize:11, color:'var(--text3)' }}>Responsable</div>
-              <input type="text" value={nuevaTarea.responsable} onChange={e=>setNuevaTarea(p=>({...p,responsable:e.target.value}))} placeholder="Ej: Luis, Emelyn, Proveedor..." style={iStyle} />
+              <input type="text" value={nuevaTarea.responsable} onChange={e=>setNuevaTarea(p=>({...p,responsable:e.target.value}))} placeholder="Ej: Luis, Proveedor..." style={iStyle} />
             </div>
             <div style={{ display:'flex', gap:10 }}>
               <button onClick={confirmarNuevaTarea} disabled={!nuevaTarea.nombre} className="btn-green" style={{ flex:1 }}>Agregar tarea</button>
@@ -515,3 +515,4 @@ export default function ZabuCampanaApertura() {
     </div>
   )
 }
+
