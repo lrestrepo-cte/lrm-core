@@ -554,7 +554,7 @@ function ItemConstructor({ item, onChange, onAgregar, onEliminar, esUltimo, isMo
       </div>
 
       {/* Barra de pasos — dinámica según categoría, misma mecánica de navegación */}
-      <div style={{ display:'flex', gap:4, padding:'8px 14px', borderBottom:'1px solid var(--border)', overflowX:'auto' }}>
+      <div style={{ display:'flex', gap:4, padding:'8px 14px', borderBottom:'1px solid var(--border)', flexWrap:'wrap' }}>
         <div onClick={() => onChange({ ...item, categoria:null, paso:0 })}
           style={{ display:'flex', alignItems:'center', gap:4, cursor:'pointer', flexShrink:0 }}>
           <div style={{ width:20, height:20, borderRadius:6, display:'flex', alignItems:'center', justifyContent:'center', fontSize:10, fontWeight:700,

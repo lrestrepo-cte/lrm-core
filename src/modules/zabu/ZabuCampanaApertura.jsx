@@ -122,6 +122,44 @@ function Gantt({ tareas, onUpdate, onDelete, onAdd }) {
 
   const tareasPorPista = (pistaId) => tareas.filter(t=>t.pista===pistaId).sort((a,b)=>a.orden-b.orden)
 
+  // Celular: lista por pista (sin desplazamiento lateral)
+  const movil = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches
+  const NOMBRE_ESTADO = { pendiente:'Pendiente', en_curso:'En curso', completada:'Completada', bloqueada:'Bloqueada' }
+  const sigEstado = e => e==='pendiente'?'en_curso':e==='en_curso'?'completada':e==='completada'?'bloqueada':'pendiente'
+  if (movil) return (
+    <div>
+      {PISTAS.map(pista => {
+        const tareasP = tareasPorPista(pista.id)
+        return (
+          <div key={pista.id} style={{ marginBottom:16 }}>
+            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8 }}>
+              <div style={{ fontSize:13, fontWeight:800, color:pista.color }}>{pista.label}</div>
+              <div onClick={()=>onAdd(pista.id)} style={{ fontSize:12, color:pista.color, cursor:'pointer', fontWeight:700 }}>+ tarea</div>
+            </div>
+            {tareasP.length === 0 && <div style={{ fontSize:12, color:'var(--text4)' }}>Sin tareas en esta pista</div>}
+            {tareasP.map(t => {
+              const c = ESTADO_COLOR[t.estado] || 'var(--text4)'
+              const ini = Math.max(0, diasEntre(FECHA_INICIO, t.fecha_inicio)), dur = Math.max(1, diasEntre(t.fecha_inicio, t.fecha_fin))
+              return (
+                <div key={t.id} style={{ padding:'10px 12px', borderRadius:12, border:'1px solid var(--border)', background:'rgba(255,255,255,0.02)', marginBottom:8 }}>
+                  <div style={{ display:'flex', justifyContent:'space-between', gap:8 }}>
+                    <div style={{ fontSize:13.5, fontWeight:700, color:'var(--text)' }}>{t.nombre}</div>
+                    <div onClick={()=>onDelete(t.id)} style={{ cursor:'pointer', color:'var(--text4)', fontSize:15 }}>×</div>
+                  </div>
+                  <div style={{ fontSize:11.5, color:'var(--text3)', marginTop:2 }}>{t.fecha_inicio} → {t.fecha_fin}{t.responsable ? ` · ${t.responsable}` : ''}</div>
+                  <div style={{ position:'relative', height:6, borderRadius:3, background:'rgba(255,255,255,0.05)', margin:'8px 0' }}>
+                    <div style={{ position:'absolute', left:`${(ini/totalDias)*100}%`, width:`${Math.max((dur/totalDias)*100,2)}%`, height:6, borderRadius:3, background:c }} />
+                  </div>
+                  <div onClick={()=>onUpdate(t.id, 'estado', sigEstado(t.estado))} style={{ display:'inline-block', padding:'4px 10px', borderRadius:999, fontSize:11, fontWeight:700, cursor:'pointer', color:c, background:`${c}22`, border:`1px solid ${c}` }}>{NOMBRE_ESTADO[t.estado] || t.estado} · tocar para cambiar</div>
+                </div>
+              )
+            })}
+          </div>
+        )
+      })}
+    </div>
+  )
+
   return (
     <div>
       <div style={{ overflowX:'auto', paddingBottom:8 }}>
@@ -515,4 +553,5 @@ export default function ZabuCampanaApertura() {
     </div>
   )
 }
+
 

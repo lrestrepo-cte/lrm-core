@@ -1000,7 +1000,7 @@ export default function ZabuPlanNegocio() {
             <div style={{ fontSize:11, color:'var(--text4)', marginBottom:10 }}>El % de mezcla de todos los productos debe sumar 100% — agrega aquí bebidas, postres, menú infantil, combos, etc.</div>
 
             <div style={{ overflowX:'auto' }}>
-              <table style={{ width:'100%', fontSize:12, borderCollapse:'collapse', minWidth:680 }}>
+              <table className="tabla-movil" style={{ width:'100%', fontSize:12, borderCollapse:'collapse', minWidth:680 }}>
                 <thead>
                   <tr>
                     <th style={{ padding:'6px 8px', textAlign:'left', color:'var(--text3)' }}>Producto</th>
@@ -1015,20 +1015,20 @@ export default function ZabuPlanNegocio() {
                 <tbody>
                   {proy.productosCalculados.map((p,i) => (
                     <tr key={i} style={{ borderTop:'1px solid var(--border)' }}>
-                      <td style={{ padding:'4px 8px' }}>
+                      <td data-label="Producto" style={{ padding:'4px 8px' }}>
                         <input type="text" value={p.nombre} onChange={e=>updateNestedLista('proyeccion','productos',i,'nombre',e.target.value)} style={{...iStyle,marginTop:0,fontWeight:700,fontSize:12}} />
                       </td>
-                      <td style={{ padding:'4px 8px' }}>
+                      <td data-label="Precio" style={{ padding:'4px 8px' }}>
                         <input type="number" value={p.precio} onChange={e=>updateNestedLista('proyeccion','productos',i,'precio',parseInt(e.target.value)||0)} style={{...iStyle,marginTop:0,width:90,textAlign:'right',fontSize:12}} />
                       </td>
-                      <td style={{ padding:'4px 8px' }}>
+                      <td data-label="Costo" style={{ padding:'4px 8px' }}>
                         <input type="number" value={p.costo} onChange={e=>updateNestedLista('proyeccion','productos',i,'costo',parseInt(e.target.value)||0)} style={{...iStyle,marginTop:0,width:90,textAlign:'right',fontSize:12}} />
                       </td>
-                      <td style={{ padding:'4px 8px' }}>
+                      <td data-label="% Mezcla" style={{ padding:'4px 8px' }}>
                         <input type="number" value={p.pctMezcla} onChange={e=>updateNestedLista('proyeccion','productos',i,'pctMezcla',parseInt(e.target.value)||0)} style={{...iStyle,marginTop:0,width:70,textAlign:'right',fontWeight:700,color:'var(--gold)',fontSize:12}} />
                       </td>
-                      <td style={{ padding:'4px 8px', textAlign:'right', color:'var(--text3)' }}>{p.unidadesSemana.toFixed(0)}</td>
-                      <td style={{ padding:'4px 8px', textAlign:'right', color: p.margenContribucionUnidad>=0?'var(--green)':'var(--red)' }}>{cop(p.margenContribucionUnidad)}</td>
+                      <td data-label="Unid/sem" style={{ padding:'4px 8px', textAlign:'right', color:'var(--text3)' }}>{p.unidadesSemana.toFixed(0)}</td>
+                      <td data-label="Margen/und" style={{ padding:'4px 8px', textAlign:'right', color: p.margenContribucionUnidad>=0?'var(--green)':'var(--red)' }}>{cop(p.margenContribucionUnidad)}</td>
                       <td style={{ padding:'4px 8px' }}>
                         <div onClick={()=>update('proyeccion','productos',datos.proyeccion.productos.filter((_,idx)=>idx!==i))} style={{ cursor:'pointer', color:'var(--text4)', fontSize:13 }}>×</div>
                       </td>
@@ -1118,7 +1118,7 @@ export default function ZabuPlanNegocio() {
           <div className="panel">
             <div className="panel-title">Cantidad de ventas por día y hora (1 carrito, todos los productos combinados)</div>
             <div style={{ overflowX:'auto' }}>
-              <table style={{ width:'100%', fontSize:11, borderCollapse:'collapse', minWidth:700 }}>
+              <table className="tabla-movil" style={{ width:'100%', fontSize:11, borderCollapse:'collapse', minWidth:700 }}>
                 <thead>
                   <tr>
                     <th style={{ padding:'6px 8px', textAlign:'left', color:'var(--text3)' }}>Día</th>
@@ -1132,9 +1132,9 @@ export default function ZabuPlanNegocio() {
                   {proy.tablaDistribucion.map((d,i) => (
                     <tr key={d.dia} style={{ borderTop:'1px solid var(--border)', background:i%2===0?'transparent':'rgba(255,255,255,0.02)' }}>
                       <td style={{ padding:'6px 8px', fontWeight:700, color:'var(--text2)' }}>{d.dia}</td>
-                      <td style={{ padding:'6px 8px', textAlign:'right', fontWeight:800, color:'var(--gold)' }}>{d.unidadesDia.toFixed(0)}</td>
+                      <td data-label="Total día" style={{ padding:'6px 8px', textAlign:'right', fontWeight:800, color:'var(--gold)' }}>{d.unidadesDia.toFixed(0)}</td>
                       {d.horas.map(h => (
-                        <td key={h.hora} style={{ padding:'6px 6px', textAlign:'center', color:'var(--text3)' }}>{h.unidades.toFixed(1)}</td>
+                        <td key={h.hora} className="chip" data-label={h.hora} style={{ padding:'6px 6px', textAlign:'center', color:'var(--text3)' }}>{h.unidades.toFixed(1)}</td>
                       ))}
                     </tr>
                   ))}
@@ -1264,4 +1264,5 @@ export default function ZabuPlanNegocio() {
     </div>
   )
 }
+
 

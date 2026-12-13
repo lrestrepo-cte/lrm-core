@@ -79,11 +79,13 @@ body {
 .kpi-sub { font-size: 11px; color: var(--text3); }
 .kpi-accent { position: absolute; bottom: 0; left: 0; right: 0; height: 2px; opacity: 0.4; }
 
-.grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
-.grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
 .grid-1-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+/* Que ninguna tarjeta empuje la grilla más ancho que la pantalla (celular) */
+.grid-4 > *, .grid-3 > *, .grid-2 > *, .grid-2-1 > *, .grid-1-2 > * { min-width: 0; }
 
 .btn { background: rgba(255,255,255,0.06); border: 0.5px solid var(--border2); color: var(--text2); font-size: 12px; padding: 7px 16px; border-radius: 8px; cursor: pointer; font-family: var(--font); transition: all .15s; }
 .btn:hover { background: rgba(255,255,255,0.1); }
@@ -133,8 +135,20 @@ body {
   .topbar { padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
   .page-content { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
   .topbar-title { font-size: 16px; }
-  .sub-nav { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+  /* Sin desplazamiento lateral: las pestañas bajan a otra línea */
+  .sub-nav { flex-wrap: wrap; }
   .sub-nav-item { flex-shrink: 0; }
+  /* Tablas anchas → tarjetas en el celular */
+  .tabla-movil { min-width: 0 !important; }
+  .tabla-movil thead { display: none; }
+  .tabla-movil, .tabla-movil tbody, .tabla-movil tfoot, .tabla-movil tr { display: block; width: 100%; }
+  .tabla-movil tr { border: 1px solid var(--border) !important; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; background: rgba(255,255,255,0.02) !important; }
+  .tabla-movil td { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0 !important; text-align: right !important; }
+  .tabla-movil td[data-label]::before { content: attr(data-label); color: var(--text3); font-size: 11px; font-weight: 600; text-align: left; flex-shrink: 0; }
+  .tabla-movil td.chip { display: inline-flex; width: auto; margin: 3px 6px 3px 0; padding: 3px 8px !important; border-radius: 8px; background: rgba(255,255,255,0.05); font-size: 11px; }
+  .tabla-movil td.chip::before { margin-right: 4px; }
+  .tabla-movil td:empty { display: none; }
+  .tabla-movil td input { max-width: 60%; }
   .panel { padding: 14px 14px; }
   .kpi-val { font-size: 20px; }
   /* Celular: sin zoom al escribir (iOS lo hace con letra < 16px), barra de arriba limpia */

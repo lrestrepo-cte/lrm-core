@@ -4,66 +4,66 @@ import { supabase } from '../../lib/supabase'
 
 function cop(n) { return '$' + Math.round(Math.abs(n||0)).toLocaleString('es-CO') }
 function colorStock(pct) { if (pct < 20) return 'var(--red)'; if (pct < 50) return 'var(--gold)'; return 'var(--green)' }
-function labelStock(pct)  { if (pct < 20) return 'Crítico'; if (pct < 50) return 'Bajo'; return 'OK' }
+function labelStock(pct)  { if (pct < 20) return 'CrÃ­tico'; if (pct < 50) return 'Bajo'; return 'OK' }
 
-// ════════════════════════════════════════════════════════════════════════════
-// CATÁLOGO REAL — copiado exactamente del POS (ZabuPOS.jsx). Cuando cambies
-// un precio en el POS, actualízalo aquí también para mantener sincronía.
-// Próximo paso: mover a catalogo.js compartido para evitar duplicación.
-// ════════════════════════════════════════════════════════════════════════════
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// CATÃLOGO REAL â€” copiado exactamente del POS (ZabuPOS.jsx). Cuando cambies
+// un precio en el POS, actualÃ­zalo aquÃ­ tambiÃ©n para mantener sincronÃ­a.
+// PrÃ³ximo paso: mover a catalogo.js compartido para evitar duplicaciÃ³n.
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 const MENU = {
   hotdog: [
-    { nombre:'ZABÚ', emoji:'🌭', precioSolo:18000, precioCombo:25000,
-      desc:'Pan ZaBún · 6 salchichas · 4 quesos · Cream Code™ · Piña · Papa chongo' },
+    { nombre:'ZABÃš', emoji:'ðŸŒ­', precioSolo:18000, precioCombo:25000,
+      desc:'Pan ZaBÃºn Â· 6 salchichas Â· 4 quesos Â· Cream Codeâ„¢ Â· PiÃ±a Â· Papa chongo' },
   ],
   burgers: [
-    { nombre:'Classic Burger Z',  emoji:'🍔', precio:25000, precioCombo:32000, desc:'Blend ZABÚ · Cream Code · Cheddar · Lechuga · Mayo ajo' },
-    { nombre:'Hawaii',            emoji:'🍔', precio:25000, precioCombo:32000, desc:'Blend ZABÚ · Cheddar · Piña caramelizada · Mayo ajo'    },
-    { nombre:'CheesBurger Z',     emoji:'🧀', precio:23000, precioCombo:30000, desc:'Blend ZABÚ · Cheddar · Salsa ZABÚ'                       },
-    { nombre:'CheesBurger Doble', emoji:'🧀', precio:31000, precioCombo:38000, desc:'Doble Blend ZABÚ · Doble cheddar · Salsa ZABÚ'           },
+    { nombre:'Classic Burger Z',  emoji:'ðŸ”', precio:25000, precioCombo:32000, desc:'Blend ZABÃš Â· Cream Code Â· Cheddar Â· Lechuga Â· Mayo ajo' },
+    { nombre:'Hawaii',            emoji:'ðŸ”', precio:25000, precioCombo:32000, desc:'Blend ZABÃš Â· Cheddar Â· PiÃ±a caramelizada Â· Mayo ajo'    },
+    { nombre:'CheesBurger Z',     emoji:'ðŸ§€', precio:23000, precioCombo:30000, desc:'Blend ZABÃš Â· Cheddar Â· Salsa ZABÃš'                       },
+    { nombre:'CheesBurger Doble', emoji:'ðŸ§€', precio:31000, precioCombo:38000, desc:'Doble Blend ZABÃš Â· Doble cheddar Â· Salsa ZABÃš'           },
   ],
   sides: [
-    { nombre:'Salchipapa ZABÚ', emoji:'🍟', precio:29000, desc:'2 salchichas · papas · queso rayado · piña · tocineta · salsas · perejil' },
-    { nombre:'Fries',           emoji:'🥔', precio:7000,  desc:'Papa + sazonador ZABÚ' },
-    { nombre:'Fries ZABÚ',      emoji:'🍟', precio:10000, desc:'Papa + sazonador + tocineta crispy + Cream Code™' },
+    { nombre:'Salchipapa ZABÃš', emoji:'ðŸŸ', precio:29000, desc:'2 salchichas Â· papas Â· queso rayado Â· piÃ±a Â· tocineta Â· salsas Â· perejil' },
+    { nombre:'Fries',           emoji:'ðŸ¥”', precio:7000,  desc:'Papa + sazonador ZABÃš' },
+    { nombre:'Fries ZABÃš',      emoji:'ðŸŸ', precio:10000, desc:'Papa + sazonador + tocineta crispy + Cream Codeâ„¢' },
   ],
   kids: [
-    { nombre:'Mini Hot Dog', emoji:'🌭', precio:18000, desc:'Salchicha · pan · queso · salsas · papas · Hit 200ml · sorpresa' },
-    { nombre:'Mini Burger',  emoji:'🍔', precio:18000, desc:'Carne · pan · queso · salsas · papas · Hit 200ml · sorpresa'    },
-    { nombre:'Nuggets x8',   emoji:'🍗', precio:18000, desc:'8 nuggets · papas · Hit 200ml · sorpresa'                       },
+    { nombre:'Mini Hot Dog', emoji:'ðŸŒ­', precio:18000, desc:'Salchicha Â· pan Â· queso Â· salsas Â· papas Â· Hit 200ml Â· sorpresa' },
+    { nombre:'Mini Burger',  emoji:'ðŸ”', precio:18000, desc:'Carne Â· pan Â· queso Â· salsas Â· papas Â· Hit 200ml Â· sorpresa'    },
+    { nombre:'Nuggets x8',   emoji:'ðŸ—', precio:18000, desc:'8 nuggets Â· papas Â· Hit 200ml Â· sorpresa'                       },
   ],
   granizados: [
-    { nombre:'Luna Azul',   emoji:'🧊', precio:20000, desc:'Maracuyá + Whisky · 500ml' },
-    { nombre:'Código Rojo', emoji:'🧊', precio:20000, desc:'Fruit Punch + Ron · 500ml'  },
-    { nombre:'Blend',       emoji:'🧊', precio:20000, desc:'Luna Azul + Código Rojo · 500ml' },
+    { nombre:'Luna Azul',   emoji:'ðŸ§Š', precio:20000, desc:'MaracuyÃ¡ + Whisky Â· 500ml' },
+    { nombre:'CÃ³digo Rojo', emoji:'ðŸ§Š', precio:20000, desc:'Fruit Punch + Ron Â· 500ml'  },
+    { nombre:'Blend',       emoji:'ðŸ§Š', precio:20000, desc:'Luna Azul + CÃ³digo Rojo Â· 500ml' },
   ],
   paletas: [
-    { nombre:'Frutos Rojos',   emoji:'🍡', precio:7000 },
-    { nombre:'Mango',          emoji:'🍡', precio:7000 },
-    { nombre:'Cookies & Cream',emoji:'🍡', precio:7000 },
-    { nombre:'Chocolate Belga',emoji:'🍡', precio:7000 },
+    { nombre:'Frutos Rojos',   emoji:'ðŸ¡', precio:7000 },
+    { nombre:'Mango',          emoji:'ðŸ¡', precio:7000 },
+    { nombre:'Cookies & Cream',emoji:'ðŸ¡', precio:7000 },
+    { nombre:'Chocolate Belga',emoji:'ðŸ¡', precio:7000 },
   ],
   extras: [
-    { nombre:'Extra Shot',        emoji:'🥃', precio:7000  },
-    { nombre:'Tocineta crispy',   emoji:'🥓', precio:3000  },
-    { nombre:'Piña caramelizada', emoji:'🍍', precio:2000  },
-    { nombre:'Queso Cheddar',     emoji:'🧀', precio:3000  },
+    { nombre:'Extra Shot',        emoji:'ðŸ¥ƒ', precio:7000  },
+    { nombre:'Tocineta crispy',   emoji:'ðŸ¥“', precio:3000  },
+    { nombre:'PiÃ±a caramelizada', emoji:'ðŸ', precio:2000  },
+    { nombre:'Queso Cheddar',     emoji:'ðŸ§€', precio:3000  },
   ],
   bebidas: [
-    { nombre:'Gaseosas 350ml',  emoji:'🥤', precio:4000 },
-    { nombre:'Té Hatsu 400ml',  emoji:'🍵', precio:6000 },
-    { nombre:'Agua MS 500ml',   emoji:'💧', precio:4000 },
+    { nombre:'Gaseosas 350ml',  emoji:'ðŸ¥¤', precio:4000 },
+    { nombre:'TÃ© Hatsu 400ml',  emoji:'ðŸµ', precio:6000 },
+    { nombre:'Agua MS 500ml',   emoji:'ðŸ’§', precio:4000 },
   ],
 }
 
 const TABS = [
-  { id:'hotdog',     label:'🌭 Hot Dog'   },
-  { id:'burgers',    label:'🍔 Burgers'   },
-  { id:'sides',      label:'🍟 Sides'     },
-  { id:'kids',       label:'🎈 Kids'      },
-  { id:'granizados', label:'🧊 Granizados'},
-  { id:'paletas',    label:'🍡 Paletas'   },
-  { id:'bebidas',    label:'🥤 Bebidas'   },
+  { id:'hotdog',     label:'ðŸŒ­ Hot Dog'   },
+  { id:'burgers',    label:'ðŸ” Burgers'   },
+  { id:'sides',      label:'ðŸŸ Sides'     },
+  { id:'kids',       label:'ðŸŽˆ Kids'      },
+  { id:'granizados', label:'ðŸ§Š Granizados'},
+  { id:'paletas',    label:'ðŸ¡ Paletas'   },
+  { id:'bebidas',    label:'ðŸ¥¤ Bebidas'   },
 ]
 
 export default function ZabuDashboard() {
@@ -98,7 +98,7 @@ export default function ZabuDashboard() {
     setEditando(null)
   }
 
-  // Cálculos reales
+  // CÃ¡lculos reales
   const ventasHoy   = ordenesHoy.reduce((s,o) => s+(o.total||0), 0)
   const totalOrds   = ordenesHoy.length
   const metaDiaria  = 36
@@ -112,16 +112,16 @@ export default function ZabuDashboard() {
   const precioBase   = 18000
   const foodCostProm = salchichas.length > 0
     ? (salchichas.reduce((s,it)=>s+it.costo_unitario,0) / salchichas.length / precioBase * 100).toFixed(1)
-    : '—'
+    : 'â€”'
 
   const alertas = inventario.map(item => {
     const pct = item.stock_maximo > 0 ? (item.stock_actual/item.stock_maximo)*100 : 0
     if (pct >= 50) return null
     return {
-      txt:   pct < 20 ? `${item.nombre} — stock crítico (${Math.round(pct)}%). Compra urgente`
-                      : `${item.nombre} — stock bajo (${Math.round(pct)}%). Reponer esta semana`,
+      txt:   pct < 20 ? `${item.nombre} â€” stock crÃ­tico (${Math.round(pct)}%). Compra urgente`
+                      : `${item.nombre} â€” stock bajo (${Math.round(pct)}%). Reponer esta semana`,
       color: pct < 20 ? 'var(--red)' : 'var(--gold)',
-      tipo:  pct < 20 ? 'Crítico' : 'Atención',
+      tipo:  pct < 20 ? 'CrÃ­tico' : 'AtenciÃ³n',
     }
   }).filter(Boolean)
 
@@ -149,8 +149,8 @@ export default function ZabuDashboard() {
       {/* KPIs */}
       <div className="grid-4" style={{ marginBottom:20 }}>
         {[
-          { label:'Ventas hoy',      val:loading?'...':cop(ventasHoy), color:'var(--gold)',  sub:`${totalOrds} órdenes · ${perrosHoy} items` },
-          { label:'Meta diaria',     val:`${perrosHoy}/${metaDiaria}`, color:'var(--text)', sub:'perros · punto equilibrio' },
+          { label:'Ventas hoy',      val:loading?'...':cop(ventasHoy), color:'var(--gold)',  sub:`${totalOrds} Ã³rdenes Â· ${perrosHoy} items` },
+          { label:'Meta diaria',     val:`${perrosHoy}/${metaDiaria}`, color:'var(--text)', sub:'perros Â· punto equilibrio' },
           { label:'Food cost prom.', val:`${foodCostProm}%`,           color:'var(--green)',sub:'Calculado del inventario' },
           { label:'Alertas',         val:alertas.length, color:alertas.length>0?'var(--red)':'var(--green)', sub:alertas.length>0?'Revisar inventario':'Todo en orden' },
         ].map(k => (
@@ -182,12 +182,12 @@ export default function ZabuDashboard() {
           ))}
         </div>
 
-        {/* Menú activo — 100% dinámico del catálogo real */}
+        {/* MenÃº activo â€” 100% dinÃ¡mico del catÃ¡logo real */}
         <div className="panel">
-          <div className="panel-title">Menú activo</div>
+          <div className="panel-title">MenÃº activo</div>
 
           {/* Tabs scrollables */}
-          <div style={{ display:'flex', gap:6, marginBottom:12, overflowX:'auto', paddingBottom:4 }}>
+          <div style={{ display:'flex', gap:6, marginBottom:12, flexWrap:'wrap' }}>
             {TABS.map(t => (
               <div key={t.id} onClick={() => setTabMenu(t.id)} style={{
                 padding:'5px 10px', borderRadius:8, cursor:'pointer', fontSize:10, fontWeight:700, flexShrink:0, whiteSpace:'nowrap',
@@ -243,8 +243,8 @@ export default function ZabuDashboard() {
       <div className="grid-2">
         <div className="panel">
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
-            <div className="panel-title" style={{ marginBottom:0 }}>Inventario — estado</div>
-            <div style={{ fontSize:10, color:'var(--text4)' }}>Click en el número para editar</div>
+            <div className="panel-title" style={{ marginBottom:0 }}>Inventario â€” estado</div>
+            <div style={{ fontSize:10, color:'var(--text4)' }}>Click en el nÃºmero para editar</div>
           </div>
           {loading
             ? <div style={{ fontSize:12, color:'var(--text3)', padding:'10px 0' }}>Cargando...</div>
@@ -280,7 +280,7 @@ export default function ZabuDashboard() {
           {loading
             ? <div style={{ fontSize:12, color:'var(--text3)', padding:'10px 0' }}>Cargando...</div>
             : alertas.length === 0
-              ? <div style={{ fontSize:12, color:'var(--green)', padding:'10px 0' }}>✅ Sin alertas — inventario en buen estado</div>
+              ? <div style={{ fontSize:12, color:'var(--green)', padding:'10px 0' }}>âœ… Sin alertas â€” inventario en buen estado</div>
               : alertas.map((a, i) => (
                 <div key={i} className="alert-row" style={{ borderColor:`${a.color}22` }}>
                   <div className="alert-dot" style={{ background:a.color }} />
@@ -294,3 +294,4 @@ export default function ZabuDashboard() {
     </>
   )
 }
+
