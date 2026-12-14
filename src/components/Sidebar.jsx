@@ -113,6 +113,7 @@ const NAV_TRADE = [
   { seccion:'Finanzas',  items:[
       { id:'caja',        label:'Caja',           icono:'caja',       activo:true  },
       { id:'cartera',     label:'Cartera',        icono:'cartera',    activo:true  },
+      { id:'inventario',  label:'Inventario',     icono:'inventario', activo:true  },
       { id:'reportes',    label:'Reportes y metas', icono:'reportes', activo:true  },
   ] },
   { seccion:'Sistema',   items:[ { id:'ajustes',     label:'Ajustes',        icono:'ajustes',    activo:true  } ] },
@@ -128,6 +129,7 @@ export function IconoNav({ tipo, size = 16 }) {
     case 'cotizador':   return <svg {...p}><rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M8 6.5h8"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h3.5"/></svg>
     case 'cargas':      return <svg {...p}><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
     case 'operaciones': return <svg {...p}><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+    case 'inventario':  return <svg {...p}><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5"/><path d="M12 12v9"/></svg>
     case 'caja':        return <svg {...p}><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19"/><path d="M16 14.5h2.5"/></svg>
     case 'tarifas':     return <svg {...p}><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>
     case 'servicios':   return <svg {...p}><path d="M2.5 7h11v9h-11z"/><path d="M13.5 10h4l3 3.2V16h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/></svg>

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { linkWhatsApp, hoyISO, fechaCorta } from './LRMClientes'
 import { SECUENCIAS } from './marketingLRM'
+import { utilidadStock } from './Caja'
 
 const cop = n => '$' + Math.round(Math.abs(n || 0)).toLocaleString('es-CO')
 const millones = n => (n < 0 ? '−' : '') + '$' + (Math.abs(n || 0) / 1e6).toLocaleString('es-CO', { maximumFractionDigits: 1 }) + ' M'
@@ -68,7 +69,8 @@ function calcular({ clientes, cargas, movs, contactos, temas, ajustes, consolida
   const mes = {
     honorarios:  de('cobro_cliente', 'honorario'),
     margenFlete: de('cobro_cliente', 'flete') - de('costo_proveedor', 'flete'),
-    costos:      de('costo_proveedor', 'otro') + de('costo_proveedor', 'honorario') - de('cobro_cliente', 'otro'),
+    costos:      de('costo_proveedor', 'otro') + de('costo_proveedor', 'honorario') - sumar(delMes.filter(m => m.tipo === 'cobro_cliente' && m.concepto === 'otro' && !m.inventario_id)),
+    stock:       utilidadStock(delMes),
     gastos:      de('gasto'),
   }
 
@@ -248,7 +250,7 @@ export default function Dashboard({ onIr }) {
   if (!datos) return <div style={{ textAlign:'center', padding:'50px 0', color:'var(--text3)' }}>Cargando…</div>
 
   const { mes, proyeccion } = datos
-  const utilidad = mes.honorarios + mes.margenFlete - mes.costos - mes.gastos
+  const utilidad = mes.honorarios + mes.margenFlete + mes.stock - mes.costos - mes.gastos
   const totalCartera = datos.cartera.reduce((s, c) => s + c.saldo, 0)
   const totalPagar   = datos.porPagar.reduce((s, c) => s + c.saldo, 0)
   const neto = totalCartera - totalPagar
@@ -415,6 +417,7 @@ export default function Dashboard({ onIr }) {
           {[
             ['Honorarios por servicio', mes.honorarios,  'var(--text)'],
             ['Margen sobre fletes',     mes.margenFlete, mes.margenFlete < 0 ? 'var(--red)' : 'var(--text)'],
+            ...(mes.stock ? [['Venta de stock (utilidad)', mes.stock, mes.stock < 0 ? 'var(--red)' : 'var(--text)']] : []),
             ['Costos directos',        -mes.costos,      'var(--red)'],
             ['Gastos operativos',      -mes.gastos,      'var(--red)'],
           ].map(([l, v, c]) => (

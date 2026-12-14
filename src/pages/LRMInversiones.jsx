@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import LRMClientes from './lrm/LRMClientes'
 import Dashboard from './lrm/Dashboard'
 import Caja from './lrm/Caja'
+import Inventario from './lrm/Inventario'
 import Cartera from './lrm/Cartera'
 import Tarifas from './lrm/Tarifas'
 import Aliados from './lrm/Aliados'
@@ -1720,6 +1721,7 @@ export default function LRMInversiones({ modo = 'trade', tab: tabExterno, onTab 
     marketing:   { titulo:'Marketing',        sub:'Estrategias, campañas, contenido, pauta en Meta, seguimientos y referidos para conseguir clientes' },
     reportes:    { titulo:'Reportes y metas', sub:'El mes en una mirada: lo movido, lo facturado, lo ganado y cómo vas con tus metas' },
     cartera:     { titulo:'Cartera',          sub:'Lo que te deben, cliente por cliente, listo para enviar' },
+    inventario:  { titulo:'Inventario',       sub:'Pagos en especie y productos en stock para vender con su utilidad' },
     red:         { titulo:'Red comercial',    sub:'Vendedores, sus clientes y comisiones' },
     ajustes:     { titulo:'Ajustes',          sub:'Datos de cobro, medios de pago y limpieza' },
   }
@@ -1741,6 +1743,7 @@ export default function LRMInversiones({ modo = 'trade', tab: tabExterno, onTab 
       {tab==='logistica'   && <Cargas />}
       {tab==='caja'        && <Caja />}
       {tab==='cartera'     && <Cartera />}
+      {tab==='inventario'  && <Inventario />}
       {tab==='reportes'    && <Reportes />}
       {tab==='marketing'   && <Marketing />}
       {tab==='tarifas'     && <Tarifas />}
@@ -1775,3 +1778,4 @@ function BurbujasDivisas() {
     </div>
   )
 }
+

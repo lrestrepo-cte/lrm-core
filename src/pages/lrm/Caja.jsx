@@ -75,16 +75,21 @@ const suma = (movs, f) => movs.filter(f).reduce((s, m) => s + Number(m.monto || 
 export function resumenDelMes(mes, movs, cuentas) {
   const delMes = movs.filter(m => (m.fecha || '').startsWith(mes))
   const de = (tipo, concepto) => suma(delMes, m => m.tipo === tipo && (!concepto || m.concepto === concepto))
-  const entro = de('abono_cliente') + de('ingreso')
+  // Un pago en especie baja la cartera pero no entra plata a ninguna cuenta
+  const entro = suma(delMes, m => m.tipo === 'abono_cliente' && !(m.inventario_id && !m.cuenta_id)) + de('ingreso')
   const salio = de('pago_proveedor') + de('gasto') + de('retiro')
   const honorarios = de('cobro_cliente', 'honorario')
   const margen = de('cobro_cliente', 'flete') - de('costo_proveedor', 'flete')
-  const costos = de('costo_proveedor', 'otro') + de('costo_proveedor', 'honorario') - de('cobro_cliente', 'otro')
+  const costos = de('costo_proveedor', 'otro') + de('costo_proveedor', 'honorario') - suma(delMes, m => m.tipo === 'cobro_cliente' && m.concepto === 'otro' && !m.inventario_id)
   const gastos = de('gasto')
+  const stock = utilidadStock(delMes)
   const porCategoria = CATEGORIAS_GASTO.map(c => ({ c, v: suma(delMes, m => m.tipo === 'gasto' && (m.categoria || 'Otros') === c) })).filter(x => x.v > 0).sort((a, b) => b.v - a.v)
   const saldos = cuentas.map(c => ({ nombre: c.nombre, saldo: saldoCuenta(c, movs, finDeMes(mes)) }))
-  return { entro, salio, flujo: entro - salio, honorarios, margen, costos, gastos, retiros: de('retiro'), utilidad: honorarios + margen - costos - gastos, porCategoria, saldos, movimientos: delMes.length }
+  return { entro, salio, flujo: entro - salio, honorarios, margen, costos, gastos, retiros: de('retiro'), stock, utilidad: honorarios + margen + stock - costos - gastos, porCategoria, saldos, movimientos: delMes.length }
 }
+
+// Venta de productos del inventario: precio cobrado − costo de lo vendido
+export const utilidadStock = movs => movs.filter(m => m.tipo === 'cobro_cliente' && m.inventario_id).reduce((s, m) => s + Number(m.monto || 0) - Number(m.inventario_costo || 0), 0)
 
 function saldosPendientes(movs, clave, cargo, pago) {
   const ids = [...new Set(movs.filter(m => m[clave] && (m.tipo === cargo || m.tipo === pago)).map(m => m[clave]))]
@@ -140,6 +145,7 @@ export default function Caja() {
     filtro === 'todos' ? true : filtro === 'pendiente' ? TIPOS[m.tipo]?.grupo === 'causa' : TIPOS[m.tipo]?.grupo === filtro)
 
   const borrar = async (m) => {
+    if (m.inventario_id) { window.alert('Este movimiento es de Inventario (pago en especie o venta de stock). Bórralo desde Inventario para que el stock cuadre.'); return }
     if (borrando !== m.id) { setBorrando(m.id); return }
     await supabase.from('lrm_movimientos').delete().eq('id', m.id)
     setBorrando(null); cargar()
@@ -161,7 +167,7 @@ export default function Caja() {
         t.signo > 0 ? m.monto : '', t.signo < 0 ? m.monto : '', t.grupo === 'causa' ? m.monto : '', m.referencia || '', m.notas || ''])
     })
     filas.push([], ['Resumen', nombreMes(mes)], ['Entró', resumen.entro], ['Salió', resumen.salio], ['Utilidad', resumen.utilidad])
-    const csv = '﻿' + filas.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n')
+    const csv = '' + filas.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }))
     a.download = `LRM-Trade-caja-${mes}.csv`; a.click()
@@ -311,7 +317,7 @@ export default function Caja() {
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap:20 }}>
           <div>
             <Subtitulo>Resultado</Subtitulo>
-            {[['Honorarios del servicio', resumen.honorarios], ['Margen sobre fletes', resumen.margen], ['Costos directos', -resumen.costos], ['Gastos', -resumen.gastos]].map(([l, v]) => <Linea key={l} l={l} v={v} />)}
+            {[['Honorarios del servicio', resumen.honorarios], ['Margen sobre fletes', resumen.margen], ...(resumen.stock ? [['Venta de stock (utilidad)', resumen.stock]] : []), ['Costos directos', -resumen.costos], ['Gastos', -resumen.gastos]].map(([l, v]) => <Linea key={l} l={l} v={v} />)}
             <Linea l="Utilidad" v={resumen.utilidad} fuerte />
             {resumen.retiros > 0 && <div style={{ fontSize:11, color:'var(--text3)', marginTop:8 }}>Retiraste {cop(resumen.retiros)} para ti (no cuenta como gasto).</div>}
           </div>

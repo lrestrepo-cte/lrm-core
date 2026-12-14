@@ -39,7 +39,7 @@ function useLRMTrade() {
   const cargar = async () => {
     const [cu, mo, ca] = await Promise.all([
       supabase.from('lrm_cuentas').select('*').order('created_at'),
-      supabase.from('lrm_movimientos').select('tipo,monto,fecha,cuenta_id,cuenta_destino_id,concepto,categoria'),
+      supabase.from('lrm_movimientos').select('tipo,monto,fecha,cuenta_id,cuenta_destino_id,concepto,categoria,inventario_id,inventario_costo'),
       supabase.from('lrm_cargas').select('etapa,activa'),
     ])
     if (cu.error || mo.error) return setD({ falta: true })
@@ -266,3 +266,4 @@ export default function Negocios({ onCambio }) {
     </div>
   )
 }
+
