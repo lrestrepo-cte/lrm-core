@@ -14,6 +14,7 @@ import Diario from './MySpace/Diario'
 import Espiritual, { useBiblia, siguienteDia } from './MySpace/Espiritual'
 import Fiscal from './MySpace/Fiscal'
 import Lucia from './MySpace/Lucia'
+import Piramide from './MySpace/Piramide'
 import { ProximosPagos } from './MySpace/Pagos'
 import { PLANES, fraseDelDia } from './MySpace/Planes'
 
@@ -34,7 +35,7 @@ const AREAS = [
   { id:'fitness',    nombre:'Coach',        icono:'💪' },
   { id:'espiritual', nombre:'Espiritual',   icono:'🙏' },
   { id:'diario',     nombre:'Diario',       icono:'📓' },
-  { id:'suenos',     nombre:'Sueños 2027',  icono:'🌄', fase:4, trae:'Oficina, apartamento, LRM, Capitán en Silencio, ZABÚ, tus papás, Sara y su hija: cada sueño partido en pasos, y la revisión de los domingos.' },
+  { id:'suenos',     nombre:'Prioridades',  icono:'🔺' },
 ]
 const PRINCIPALES = ['hoy', 'dia', 'plata', 'habitos']
 
@@ -393,6 +394,7 @@ export default function MySpace() {
       {area === 'plata' && <Plata />}
       {area === 'fiscal' && <Fiscal />}
       {area === 'lucia' && <Lucia />}
+      {area === 'suenos' && <Piramide />}
       {area === 'habitos' && <Habitos irA={irA} />}
       {area === 'dia' && <MiDia />}
       {area === 'fitness' && <Coach />}
@@ -428,6 +430,7 @@ export default function MySpace() {
     </div>
   )
 }
+
 
 
 
