@@ -163,9 +163,8 @@ function Jugador({ lista, inicio, esHoy, hecho, setHecho, carga, setCarga, otro,
   return (
     <div id="co-jugador" style={{ position:'fixed', inset:0, zIndex:200, background:'var(--bg, #0b0b0b)', display:'flex', flexDirection:'column', overflowY:'auto' }}
       onTouchStart={e => setToque(e.touches[0].clientX)} onTouchEnd={e => { if (toque == null) return; const dx = e.changedTouches[0].clientX - toque; if (Math.abs(dx) > 60) ir(dx < 0 ? 1 : -1); setToque(null) }}>
-      <div style={{ padding:'12px 16px 0', maxWidth:560, width:'100%', margin:'0 auto', boxSizing:'border-box' }}>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10 }}>
-          <button onClick={onCerrar} className="btn" style={{ width:'auto', padding:'6px 12px' }}>✕</button>
+      <div style={{ padding:'calc(14px + env(safe-area-inset-top)) 16px 0', maxWidth:560, width:'100%', margin:'0 auto', boxSizing:'border-box' }}>
+        <div style={{ display:'flex', justifyContent:'flex-end', alignItems:'center', gap:10 }}>
           <div style={{ fontSize:13, color:'var(--text3)', fontWeight:700 }}>{i + 1} / {lista.length} · ✓ {hechos}</div>
         </div>
         <div style={{ display:'flex', gap:3, marginTop:10 }}>
@@ -186,13 +185,16 @@ function Jugador({ lista, inicio, esHoy, hecho, setHecho, carga, setCarga, otro,
           </div>
         )}
       </div>
-      <div style={{ position:'sticky', bottom:0, padding:'12px 16px 18px', background:'linear-gradient(transparent, var(--bg, #0b0b0b) 30%)', maxWidth:560, width:'100%', margin:'0 auto', boxSizing:'border-box' }}>
+      <div style={{ position:'sticky', bottom:0, padding:'12px 16px calc(14px + env(safe-area-inset-bottom))', background:'linear-gradient(transparent, var(--bg, #0b0b0b) 30%)', maxWidth:560, width:'100%', margin:'0 auto', boxSizing:'border-box' }}>
         <div style={{ display:'flex', gap:8, marginBottom:8 }}>
           <button onClick={() => ir(-1)} disabled={i === 0} className="btn" style={{ flex:1, padding:'12px 0', opacity: i === 0 ? 0.4 : 1 }}>‹ Atrás</button>
           <button id="jg-otro" onClick={() => otro(ej.clave)} className="btn" style={{ flex:1, padding:'12px 0' }}>↻ Otro</button>
           <button onClick={() => ir(1)} disabled={ultimo} className="btn" style={{ flex:1, padding:'12px 0', opacity: ultimo ? 0.4 : 1 }}>Saltar ›</button>
         </div>
-        <button id="jg-listo" onClick={listo} className="btn-gold" style={{ width:'100%', padding:'15px 0', fontSize:16 }}>{ultimo ? (esHoy ? '🏁 Terminar sesión' : 'Cerrar') : esHoy ? '✓ Hecho · siguiente' : 'Siguiente ›'}</button>
+        <div style={{ display:'flex', gap:8 }}>
+          <button id="jg-salir" onClick={onCerrar} className="btn" style={{ width:'auto', flex:'0 0 auto', padding:'15px 18px', fontSize:15, color:'var(--red)', borderColor:'rgba(224,82,82,0.4)' }}>Salir</button>
+          <button id="jg-listo" onClick={listo} className="btn-gold" style={{ flex:1, padding:'15px 0', fontSize:16 }}>{ultimo ? (esHoy ? '🏁 Terminar sesión' : 'Cerrar') : esHoy ? '✓ Hecho · siguiente' : 'Siguiente ›'}</button>
+        </div>
       </div>
     </div>
   )
@@ -768,4 +770,5 @@ export function DeporteHoy({ irA }) {
     </div>
   )
 }
+
 
