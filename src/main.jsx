@@ -37,6 +37,17 @@ if (/^#\/lrm-trade\b/.test(window.location.hash) && !appCorp) {
   document.querySelector('link[rel="icon"]')?.setAttribute('href', '/favicon.png')
   document.title = 'LRM Trade Consulting'
 }
+// RV Sports es su propia app: ?app=rv o el link #/rv-sports se instalan con ícono y nombre de RV
+const appRV = !appCorp && (new URLSearchParams(window.location.search).get('app') === 'rv' || /^#\/rv-sports\b/.test(window.location.hash))
+if (appRV) {
+  if (!/^#\/rv-sports\b/.test(window.location.hash)) window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/rv-sports')
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/manifest-rv.webmanifest')
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', 'RV Sports')
+  document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', '/rv/apple-touch-icon.png')
+  document.querySelector('link[rel="icon"]')?.setAttribute('href', '/rv/favicon.png')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0A0A0A')
+  document.title = 'RV Sports'
+}
 // En el portal, el "Agregar a inicio" instala la app de clientes (no la de LRM Trade)
 if (/^#\/clientes\b/.test(window.location.hash)) {
   document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/manifest-clientes.webmanifest')
@@ -62,5 +73,6 @@ createRoot(document.getElementById('root')).render(
     )}
   </StrictMode>,
 )
+
 
 

@@ -158,6 +158,12 @@ export default function Login({ onLogin }) {
         {!(window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone) && <div className="neg-marca-parte">Business · LRM Corp</div>}
       </div>
     )
+    if (negActual?.id === 'rv') return (
+      <div className="neg-marca">
+        <img src="/rv/logo-blanco.png" alt="RV Sport" style={{ width:'100%', maxWidth:260, margin:'0 auto 10px', display:'block' }} />
+        {!(window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone || new URLSearchParams(window.location.search).get('app') === 'rv') && <div className="neg-marca-parte">Business · LRM Corp</div>}
+      </div>
+    )
     if (negActual) return (
       <div className="neg-marca">
         <div className="neg-marca-emoji" style={{ background:negActual.color + '1a', border:`1px solid ${negActual.color}40` }}><IconoNegocio id={negActual.id} size={30} color={negActual.color} /></div>
@@ -294,3 +300,4 @@ export default function Login({ onLogin }) {
     </div>
   )
 }
+

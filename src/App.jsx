@@ -139,25 +139,29 @@ export default function App() {
   // Solo la app de LRM Trade (instalada desde #/lrm-trade) se queda en LRM Trade; todo lo demás es LRM Corp
   const esApp = (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true) && new URLSearchParams(window.location.search).get('app') !== 'corp' && HASH_INICIAL.startsWith('#/lrm-trade')
   const esSocio = usuario?.rol === 'socio'
-  const irCore    = () => { if (esSocio) return entrarNegocio('rv'); if (esApp) return entrarNegocio('inversiones'); setVista('core'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
-  const volverLRM = () => { if (esSocio) return entrarNegocio('rv'); if (esApp) return entrarNegocio('inversiones'); setVista('negocios'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
+  // App instalada de RV Sports (o abierta con ?app=rv): todo se queda dentro de RV
+  const esAppRV = new URLSearchParams(window.location.search).get('app') === 'rv' ||
+    ((window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true) && HASH_INICIAL.startsWith('#/rv-sports'))
+  const soloRV = esSocio || esAppRV
+  const irCore    = () => { if (soloRV) return entrarNegocio('rv'); if (esApp) return entrarNegocio('inversiones'); setVista('core'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
+  const volverLRM = () => { if (soloRV) return entrarNegocio('rv'); if (esApp) return entrarNegocio('inversiones'); setVista('negocios'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
   const elegirEspacio = (id) => {
     if (id === 'business') return volverLRM()
     setVista(id); setSidebarOpen(false); ponerHash('')
   }
 
-  useEffect(() => { if (esSocio && vista !== 'rv') entrarNegocio('rv') }, [esSocio, vista])
+  useEffect(() => { if (usuario && soloRV && vista !== 'rv') entrarNegocio('rv') }, [usuario, soloRV, vista])
 
   const handleLogin = (u, destino = {}) => {
     setUsuario(u)
-    if (u.rol === 'socio') return entrarNegocio('rv')   // el socio solo ve RV Sports
+    if (u.rol === 'socio' || esAppRV) return entrarNegocio('rv')   // el socio y la app de RV solo ven RV Sports
     // Lo que elegiste en la entrada manda: MySpace y Capitán abren aunque estés en la app instalada
     if (destino.espacio === 'myspace' || destino.espacio === 'capitan') setVista(destino.espacio)
     else if (destino.negocio) entrarNegocio(destino.negocio)
     else if (esApp) entrarNegocio('inversiones')
     else setVista('core')
   }
-  const cerrarSesion  = () => { supabase.auth.signOut(); localStorage.removeItem('lrm_usuario'); setUsuario(null); setVista('core'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
+  const cerrarSesion  = () => { supabase.auth.signOut(); localStorage.removeItem('lrm_usuario'); setUsuario(null); setVista('core'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash(soloRV ? 'rv-sports' : '') }
   const handleNav     = (id) => {
     if (vista==='zabu'||vista==='rv') { setNegNav(id); setNavActivo(id) }
     else { setNavActivo(id) }
@@ -170,7 +174,7 @@ export default function App() {
   if (usuario.rol==='cocina')   return <CocinaApp   usuario={usuario} onCerrarSesion={cerrarSesion} />
 
   // Socio: solo su negocio, nunca las puertas ni los otros negocios
-  if (esSocio && vista !== 'rv') return <div style={{ minHeight:'100vh', background:'#0a0a0a' }} />
+  if (soloRV && vista !== 'rv') return <div style={{ minHeight:'100vh', background:'#0a0a0a' }} />
 
   // LRM Corp: las tres puertas
   if (vista === 'core') return <PuertasCore onElegir={elegirEspacio} subtitulo={`Hola, ${usuario.nombre?.split(' ')[0] || ''}. ¿A dónde vamos?`} />
@@ -244,7 +248,7 @@ export default function App() {
       }}>
         <Sidebar
           vista={vista} navActivo={navActivo}
-          onNavLRM={handleNav} onVolverLRM={volverLRM} onIrCore={esApp || esSocio ? null : irCore}
+          onNavLRM={handleNav} onVolverLRM={volverLRM} onIrCore={esApp || soloRV ? null : irCore}
           onEntrarNegocio={entrarNegocio}
           usuario={usuario} onCerrarSesion={cerrarSesion}
         />
@@ -261,4 +265,5 @@ export default function App() {
     </div>
   )
 }
+
 
