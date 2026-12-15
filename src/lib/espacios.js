@@ -13,7 +13,7 @@ export const ESPACIOS = [
 export const NEGOCIOS = [
   { id:'inversiones',     slug:'lrm-trade',       nombre:'LRM Trade Consulting', desc:'Comercio internacional e importaciones', color:'#C9A84C', emoji:'🌐', acceso:'ceo', activo:true  },
   { id:'zabu',            slug:'zabu',            nombre:'ZABÚ',                 desc:'Hot Dogs de Verdad',                     color:'#E8A23A', emoji:'🌭', acceso:'pin', activo:true  },
-  { id:'rv',              slug:'rv-sports',       nombre:'RV Sports',            desc:'Calcetines deportivos',                  color:'#378ADD', emoji:'⚽', acceso:'pin', activo:true  },
+  { id:'rv',              slug:'rv-sports',       nombre:'RV Sports',            desc:'Calcetines deportivos',                  color:'#D4D4D4', emoji:'⚽', acceso:'pin', activo:true  },
   { id:'lrm-inversiones', slug:'lrm-inversiones', nombre:'LRM Inversiones',      desc:'Préstamos, portafolio y simulador',      color:'#9C27B0', emoji:'📈', acceso:'ceo', activo:true  },
   { id:'bombas',          slug:'las-bombas',      nombre:'Las Bombas',           desc:'Bolón de verde',                         color:'#4caf50', emoji:'💣', acceso:'pin', activo:false },
   { id:'coco',            slug:'coco-shake',      nombre:'Coco Shake',           desc:'Shakes de coco',                         color:'#00BCD4', emoji:'🥥', acceso:'pin', activo:false },

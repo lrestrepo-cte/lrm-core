@@ -30,7 +30,7 @@ const TRAZOS = {
 }
 
 // Negocios con logo propio (imagen en public/marca)
-const LOGOS = { inversiones: '/marca/isotipo.png' }
+const LOGOS = { inversiones: '/marca/isotipo.png', rv: '/rv/isotipo.png' }
 
 export function IconoNegocio({ id, size = 22, color = 'currentColor' }) {
   if (LOGOS[id]) return <img src={LOGOS[id]} alt="" width={size * 1.25} height={size * 1.25} style={{ objectFit:'contain', display:'block' }} />
@@ -40,3 +40,4 @@ export function IconoNegocio({ id, size = 22, color = 'currentColor' }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{t}</svg>
   )
 }
+
