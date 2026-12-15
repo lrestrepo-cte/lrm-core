@@ -6,9 +6,15 @@ import RVCatalogo       from './RVCatalogo'
 import RVInventario     from './RVInventario'
 import RVClientes       from './RVClientes'
 import RVImportaciones  from './RVImportaciones'
+import RVProyecto       from './RVProyecto'
+import RVCosteo         from './RVCosteo'
+import RVMercado        from './RVMercado'
 import { useBreakpoint } from '../../hooks/useBreakpoint'
 
 const NAV = [
+  { id:'proyecto',       label:'Plan'            },
+  { id:'costeo',         label:'Costeo'          },
+  { id:'mercado',        label:'Mercado'         },
   { id:'dashboard',      label:'Dashboard'       },
   { id:'pos',            label:'POS'             },
   { id:'pedidos',        label:'Pedidos'         },
@@ -39,6 +45,9 @@ export default function RVApp({ navExterno, onNavChange, usuario }) {
 
   const renderModulo = () => {
     switch (nav) {
+      case 'proyecto':      return <RVProyecto usuario={usuario} />
+      case 'costeo':        return <RVCosteo usuario={usuario} />
+      case 'mercado':       return <RVMercado usuario={usuario} />
       case 'dashboard':     return <RVDashboard />
       case 'pos':           return <RVPOS usuario={usuario} />
       case 'pedidos':       return <RVPedidos usuario={usuario} />
@@ -70,3 +79,4 @@ export default function RVApp({ navExterno, onNavChange, usuario }) {
     </>
   )
 }
+

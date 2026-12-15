@@ -292,10 +292,10 @@ export default function Inventario() {
   }
 
   if (cargando) return <div style={{ color:'var(--text3)', fontSize:13 }}>Cargando…</div>
-  if (faltaTabla) return <div className="card" style={{ padding:20, fontSize:13, color:'var(--text2)' }}>Falta crear la tabla del inventario. Corre el SQL <b>43_lrm_inventario.sql</b> en Supabase y recarga.</div>
+  if (faltaTabla) return <div className="panel" style={{ padding:20, fontSize:13, color:'var(--text2)' }}>Falta crear la tabla del inventario. Corre el SQL <b>43_lrm_inventario.sql</b> en Supabase y recarga.</div>
 
   const Producto = ({ f }) => (
-    <div className="card" style={{ padding:14, minWidth:0, opacity: f.disp ? 1 : 0.6 }}>
+    <div className="panel" style={{ padding:14, minWidth:0, opacity: f.disp ? 1 : 0.6 }}>
       <div style={{ display:'flex', justifyContent:'space-between', gap:8, alignItems:'flex-start' }}>
         <div style={{ minWidth:0 }}>
           <div style={{ fontSize:15, fontWeight:800, color:'var(--text)' }}>{f.producto}</div>
@@ -335,7 +335,7 @@ export default function Inventario() {
       </div>
 
       {!items.length && (
-        <div className="card" style={{ padding:18, fontSize:13, color:'var(--text2)', lineHeight:1.6, marginBottom:18 }}>
+        <div className="panel" style={{ padding:18, fontSize:13, color:'var(--text2)', lineHeight:1.6, marginBottom:18 }}>
           Aquí quedan los productos que te pagan en especie. Ejemplo: Andrés te debía $10.000.000 y te pagó $2.000.000 con una tablet →
           “Recibir pago en especie”, valor $2.000.000. Su cartera baja a $8.000.000 y la tablet queda en stock a ese costo.
           Cuando la vendas, el comprador aparece en Cartera con su mensaje de cobro y aquí ves la utilidad.
@@ -354,7 +354,7 @@ export default function Inventario() {
       {verAgotados && <div className="grid-3" style={{ gap:10, marginBottom:18 }}>{agotados.map(f => <Producto key={f.id} f={f} />)}</div>}
 
       {ventas.length > 0 && (
-        <div className="card" style={{ padding:14 }}>
+        <div className="panel" style={{ padding:14 }}>
           <div style={{ fontSize:12, fontWeight:700, letterSpacing:1.5, color:'var(--text3)', marginBottom:8 }}>VENTAS</div>
           {ventas.map(v => (
             <div key={v.id} className="inv-venta" style={{ display:'flex', justifyContent:'space-between', gap:10, padding:'9px 0', borderTop:'1px solid var(--border)', fontSize:13 }}>
@@ -377,4 +377,5 @@ export default function Inventario() {
     </div>
   )
 }
+
 

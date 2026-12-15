@@ -121,7 +121,7 @@ export default function App() {
     localStorage.removeItem('lrm_usuario')
     supabase.auth.getSession().then(async ({ data }) => {
       const u = await perfilDueno(data.session?.user)
-      if (u) handleLogin(u, { negocio: negocioPorSlug(slugDesdeHash())?.activo ? negocioPorSlug(slugDesdeHash()).id : null })
+      if (u) handleLogin(u, u.rol === 'socio' ? { negocio:'rv' } : { negocio: negocioPorSlug(slugDesdeHash())?.activo ? negocioPorSlug(slugDesdeHash()).id : null })
       setRevisando(false)
     })
   }, [])
@@ -138,15 +138,19 @@ export default function App() {
   // (con ?app=corp es la app de LRM Corp: entra a las tres puertas, no solo a LRM Trade)
   // Solo la app de LRM Trade (instalada desde #/lrm-trade) se queda en LRM Trade; todo lo demás es LRM Corp
   const esApp = (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true) && new URLSearchParams(window.location.search).get('app') !== 'corp' && HASH_INICIAL.startsWith('#/lrm-trade')
-  const irCore    = () => { if (esApp) return entrarNegocio('inversiones'); setVista('core'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
-  const volverLRM = () => { if (esApp) return entrarNegocio('inversiones'); setVista('negocios'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
+  const esSocio = usuario?.rol === 'socio'
+  const irCore    = () => { if (esSocio) return entrarNegocio('rv'); if (esApp) return entrarNegocio('inversiones'); setVista('core'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
+  const volverLRM = () => { if (esSocio) return entrarNegocio('rv'); if (esApp) return entrarNegocio('inversiones'); setVista('negocios'); setNavActivo('dashboard'); setSidebarOpen(false); ponerHash('') }
   const elegirEspacio = (id) => {
     if (id === 'business') return volverLRM()
     setVista(id); setSidebarOpen(false); ponerHash('')
   }
 
+  useEffect(() => { if (esSocio && vista !== 'rv') entrarNegocio('rv') }, [esSocio, vista])
+
   const handleLogin = (u, destino = {}) => {
     setUsuario(u)
+    if (u.rol === 'socio') return entrarNegocio('rv')   // el socio solo ve RV Sports
     // Lo que elegiste en la entrada manda: MySpace y Capitán abren aunque estés en la app instalada
     if (destino.espacio === 'myspace' || destino.espacio === 'capitan') setVista(destino.espacio)
     else if (destino.negocio) entrarNegocio(destino.negocio)
@@ -164,6 +168,9 @@ export default function App() {
   if (!usuario)                 return <Login onLogin={handleLogin} />
   if (usuario.rol==='vendedor') return <VendedorApp usuario={usuario} onCerrarSesion={cerrarSesion} />
   if (usuario.rol==='cocina')   return <CocinaApp   usuario={usuario} onCerrarSesion={cerrarSesion} />
+
+  // Socio: solo su negocio, nunca las puertas ni los otros negocios
+  if (esSocio && vista !== 'rv') return <div style={{ minHeight:'100vh', background:'#0a0a0a' }} />
 
   // LRM Corp: las tres puertas
   if (vista === 'core') return <PuertasCore onElegir={elegirEspacio} subtitulo={`Hola, ${usuario.nombre?.split(' ')[0] || ''}. ¿A dónde vamos?`} />
@@ -237,7 +244,7 @@ export default function App() {
       }}>
         <Sidebar
           vista={vista} navActivo={navActivo}
-          onNavLRM={handleNav} onVolverLRM={volverLRM} onIrCore={esApp ? null : irCore}
+          onNavLRM={handleNav} onVolverLRM={volverLRM} onIrCore={esApp || esSocio ? null : irCore}
           onEntrarNegocio={entrarNegocio}
           usuario={usuario} onCerrarSesion={cerrarSesion}
         />
@@ -254,3 +261,4 @@ export default function App() {
     </div>
   )
 }
+

@@ -11,19 +11,21 @@ const ROLES_ZABU = [
 ]
 
 const ROLES_RV = [
+  { id:'socio',    nombre:'Socio',    desc:'Proyecto, costeo, mercado y ventas · usuario y contraseña', emoji:'🤝', correo:true },
   { id:'vendedor', nombre:'Vendedor', desc:'Punto de venta · Tienda',   emoji:'⚽' },
-  { id:'gerente',  nombre:'Gerente',  desc:'Administración y reportes', emoji:'📊' },
 ]
 
 // El dueño entra con Supabase Auth (correo y contraseña guardados en Supabase, no en el código).
-// Solo pasa quien esté en core_usuarios con rol 'dueno'.
+// Pasa quien esté en core_usuarios con rol 'dueno' (todo LRM Corp) o 'socio' (solo sus negocios, ej. RV).
 // Se entra con usuario (ej. tuttirestrepov). Por dentro Supabase lo guarda como usuario@lrmcore.app
 export const DOMINIO_USUARIOS = 'lrmcore.app'
 export const correoDeUsuario = v => { const t = String(v || '').trim().toLowerCase(); return t.includes('@') ? t : `${t}@${DOMINIO_USUARIOS}` }
 
 export async function perfilDueno(user) {
   if (!user) return null
-  const { data } = await supabase.from('core_usuarios').select('nombre, rol').eq('user_id', user.id).maybeSingle()
+  const { data } = await supabase.from('core_usuarios').select('*').eq('user_id', user.id).maybeSingle()
+  if (data?.rol === 'socio' && (data.negocios || []).includes('rv'))
+    return { id: user.id, nombre: data.nombre || 'Socio', email: user.email, rol:'socio', negocio:'rv', negocios: data.negocios, carrito:null }
   if (!data || data.rol !== 'dueno') return null
   return { id: user.id, nombre: data.nombre || 'Luis Restrepo', email: user.email, rol:'ceo', negocio:'lrm', carrito:null }
 }
@@ -83,8 +85,8 @@ export default function Login({ onLogin }) {
     if (err) { setLoading(false); return setError('Usuario o contraseña incorrectos') }
     const user = await perfilDueno(data.user)
     setLoading(false)
-    if (user) onLogin(user, destino())
-    else { await supabase.auth.signOut(); setError('Este usuario no tiene acceso de dueño') }
+    if (user) onLogin(user, user.rol === 'socio' ? { espacio:'business', negocio:'rv' } : destino())
+    else { await supabase.auth.signOut(); setError('Este usuario no tiene acceso') }
   }
 
   // Busca el PIN en zabu_empleados (real) para ZABÚ, o en el demo fijo para RV.
@@ -241,7 +243,7 @@ export default function Login({ onLogin }) {
             <div style={{ fontSize:11, color:'rgba(255,255,255,0.3)', textAlign:'center', letterSpacing:1, marginBottom:16 }}>¿CUÁL ES TU ROL?</div>
             <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
               {rolesActual.map(r => (
-                <button key={r.id} type="button" onClick={() => setRol(r.id)} style={cardStyle(true)} {...hover(colorNeg)}>
+                <button key={r.id} id={'rol-' + r.id} type="button" onClick={() => r.correo ? (setModoDueno(true), setError('')) : setRol(r.id)} style={cardStyle(true)} {...hover(colorNeg)}>
                   <div style={{ width:44, height:44, borderRadius:12, background:colorNeg + '18', display:'flex', alignItems:'center', justifyContent:'center', fontSize:22, flexShrink:0 }}>{r.emoji}</div>
                   <div style={{ flex:1 }}>
                     <div style={{ fontSize:15, fontWeight:700, marginBottom:2 }}>{r.nombre}</div>

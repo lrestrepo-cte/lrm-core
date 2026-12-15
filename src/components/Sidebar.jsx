@@ -146,6 +146,14 @@ export function IconoNav({ tipo, size = 16 }) {
 
 const NAV_RV = [
   {
+    seccion:'Proyecto',
+    items:[
+      { id:'proyecto', label:'Plan y decisiones' },
+      { id:'costeo',   label:'Costeo y precios'  },
+      { id:'mercado',  label:'Estudio de mercado' },
+    ]
+  },
+  {
     seccion:'Operación',
     items:[
       { id:'dashboard', label:'Dashboard' },
@@ -305,3 +313,4 @@ function BotonInstalar() {
     </div>
   )
 }
+
