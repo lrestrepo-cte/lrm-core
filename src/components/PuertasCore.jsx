@@ -4,43 +4,63 @@ import { ESPACIOS, NEGOCIOS } from '../lib/espacios'
 import { useEffect, useState } from 'react'
 import { LogoCorp, IconoNegocio } from './IconosMarca'
 
-// Botón para instalar LRM Corp como app (PC o celular). Usa el aviso del navegador que guarda main.jsx;
-// si no lo hay, muestra los pasos. Solo instala LRM Corp cuando la página está abierta con ?app=corp.
-export function InstalarCorp() {
+// Botón para instalar una app de LRM (PC o celular). Usa el aviso del navegador que guarda main.jsx;
+// si no lo hay, muestra los pasos. Cada app se instala con su propio manifiesto (?app=corp, ?app=rv).
+const APPS_INSTALABLES = {
+  corp: { nombre:'LRM Corp', icono:'/corp/icon-192.png', link:'/?app=corp', borde:'var(--gold-border)', boton:'btn-gold' },
+  rv:   { nombre:'RV Sports', icono:'/rv/icon-192.png', link:'/?app=rv', borde:'rgba(255,255,255,0.18)', boton:'btn' },
+}
+export function InstalarApp({ app = 'corp' }) {
+  const cfg = APPS_INSTALABLES[app]
   const instalada = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
-  const esCorp = new URLSearchParams(location.search).get('app') === 'corp'
+  const params = new URLSearchParams(location.search)
+  const enSuApp = params.get('app') === app || (app === 'rv' && params.get('app') !== 'corp' && /^#\/rv-sports\b/.test(location.hash))
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent)
   const movil = /android|iphone|ipad|ipod/i.test(navigator.userAgent)
   const [prompt, setPrompt] = useState(() => window.__lrmInstalar || null)
   const [ver, setVer] = useState(false)
-  const [cerrado, setCerrado] = useState(() => { try { return localStorage.getItem('lrm_corp_instalar_cerrado') === '1' } catch { return false } })
+  const [copiado, setCopiado] = useState(false)
+  const clave = `lrm_${app}_instalar_cerrado`
+  const [cerrado, setCerrado] = useState(() => { try { return localStorage.getItem(clave) === '1' } catch { return false } })
   useEffect(() => { const f = () => setPrompt(window.__lrmInstalar); window.addEventListener('lrm-instalable', f); return () => window.removeEventListener('lrm-instalable', f) }, [])
   if (instalada || cerrado) return null
-  const cerrar = () => { setCerrado(true); try { localStorage.setItem('lrm_corp_instalar_cerrado', '1') } catch { /* nada */ } }
+  const linkCompleto = location.origin + cfg.link
+  const cerrar = () => { setCerrado(true); try { localStorage.setItem(clave, '1') } catch { /* nada */ } }
   const instalar = async () => {
-    if (!esCorp) { location.href = '/?app=corp'; return }
+    if (!enSuApp) { location.href = cfg.link; return }
     if (prompt) { prompt.prompt(); await prompt.userChoice.catch(() => {}); window.__lrmInstalar = null; setPrompt(null) } else setVer(true)
   }
+  const copiar = async () => { try { await navigator.clipboard.writeText(linkCompleto); setCopiado(true); setTimeout(() => setCopiado(false), 2000) } catch { /* nada */ } }
   return (
-    <div id="corp-instalar" style={{ marginTop:22, padding:'14px 16px', borderRadius:14, background:'rgba(255,255,255,0.04)', border:'1px solid var(--gold-border)', textAlign:'left' }}>
+    <div id={app + '-instalar'} style={{ marginTop:22, padding:'14px 16px', borderRadius:14, background:'rgba(255,255,255,0.04)', border:`1px solid ${cfg.borde}`, textAlign:'left' }}>
       <div style={{ display:'flex', gap:12, alignItems:'center' }}>
-        <img src="/corp/icon-192.png" alt="" style={{ width:42, height:42, borderRadius:10, flexShrink:0 }} />
+        <img src={cfg.icono} alt="" style={{ width:42, height:42, borderRadius:10, flexShrink:0 }} />
         <div style={{ flex:1, minWidth:0 }}>
-          <div style={{ fontSize:14, fontWeight:800, color:'var(--text)' }}>Instala LRM Corp</div>
+          <div style={{ fontSize:14, fontWeight:800, color:'var(--text)' }}>Instala {cfg.nombre}</div>
           <div style={{ fontSize:12, color:'var(--text3)' }}>Con su propio ícono {movil ? 'en tu celular' : 'en el escritorio y la barra de tareas'}, en su propia ventana.</div>
         </div>
         <button onClick={cerrar} aria-label="Cerrar" style={{ background:'none', border:'none', fontSize:18, color:'var(--text3)', cursor:'pointer', padding:4 }}>×</button>
       </div>
-      {!ver ? <button id="corp-instalar-btn" type="button" onClick={instalar} className="btn-gold" style={{ width:'100%', marginTop:12 }}>{movil ? '📲' : '💻'} Instalar la app</button> : (
+      {!ver ? (
+        <div style={{ display:'flex', gap:8, marginTop:12 }}>
+          <button id={app + '-instalar-btn'} type="button" onClick={instalar} className={cfg.boton} style={{ flex:1, fontWeight:700 }}>{movil ? '📲' : '💻'} Instalar la app</button>
+          <button type="button" onClick={() => setVer(true)} className="btn" style={{ width:'auto', padding:'0 14px' }}>Pasos</button>
+        </div>
+      ) : (
         <div style={{ marginTop:12, fontSize:13, lineHeight:1.7, color:'var(--text2)' }}>
-          {ios ? <>1. Abre este link en <b>Safari</b>.<br />2. Toca <b>Compartir</b> (el cuadro con la flecha).<br />3. Toca <b>Agregar a inicio</b>.</>
-            : movil ? <>1. Toca el menú <b>⋮</b> de Chrome.<br />2. Toca <b>Instalar app</b>.</>
-            : <>1. En Chrome, mira a la derecha de la barra de direcciones: toca el ícono de <b>instalar</b> (pantalla con flecha).<br />2. Si no está: menú <b>⋮ → Transmitir, guardar y compartir → Instalar página como app</b>.<br />3. Dale <b>Instalar</b>.</>}
+          {ios ? <>1. Abre <b>{linkCompleto.replace(/^https?:\/\//, '')}</b> en <b>Safari</b>.<br />2. Toca <b>Compartir</b> (el cuadro con la flecha hacia arriba).<br />3. Baja y toca <b>Agregar a inicio</b>.<br />4. Dale <b>Agregar</b>: queda el ícono de {cfg.nombre} en tu pantalla.</>
+            : movil ? <>1. Abre <b>{linkCompleto.replace(/^https?:\/\//, '')}</b> en <b>Chrome</b>.<br />2. Toca el menú <b>⋮</b> (arriba a la derecha).<br />3. Toca <b>Instalar app</b> (o <b>Agregar a pantalla principal</b>).<br />4. Dale <b>Instalar</b>.</>
+            : <>1. Abre <b>{linkCompleto.replace(/^https?:\/\//, '')}</b> en <b>Chrome</b> o <b>Edge</b>.<br />2. A la derecha de la barra de direcciones, toca el ícono de <b>instalar</b> (pantalla con flecha).<br />3. Si no está: menú <b>⋮ → Transmitir, guardar y compartir → Instalar página como app</b>.<br />4. Dale <b>Instalar</b>.</>}
+          <div style={{ display:'flex', gap:8, marginTop:10 }}>
+            <button id={app + '-copiar'} type="button" onClick={copiar} className="btn" style={{ flex:1, fontSize:12 }}>{copiado ? '✓ Link copiado' : 'Copiar link para compartir'}</button>
+            {enSuApp && prompt && <button type="button" onClick={instalar} className={cfg.boton} style={{ flex:1, fontSize:12 }}>Instalar ahora</button>}
+          </div>
         </div>
       )}
     </div>
   )
 }
+export const InstalarCorp = () => <InstalarApp app="corp" />
 
 export function IconoEspacio({ tipo, size = 26 }) {
   const p = { width:size, height:size, viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', strokeWidth:1.6, strokeLinecap:'round', strokeLinejoin:'round' }
@@ -115,3 +135,4 @@ export function PuertasNegocios({ onElegir, onVolver }) {
     </div>
   )
 }
+

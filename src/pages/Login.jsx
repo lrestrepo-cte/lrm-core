@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import PuertasCore, { IconoEspacio } from '../components/PuertasCore'
+import PuertasCore, { IconoEspacio, InstalarApp } from '../components/PuertasCore'
 import { IconoNegocio } from '../components/IconosMarca'
 import { ESPACIOS, NEGOCIOS, negocioPorId, negocioPorSlug, slugDesdeHash, ponerHash } from '../lib/espacios'
 
@@ -264,6 +264,7 @@ export default function Login({ onLogin }) {
                 Dueño o administrador · entrar con correo
               </button>
             </div>
+            {negActual?.id === 'rv' && <InstalarApp app="rv" />}
           </div>
         )}
 
@@ -300,4 +301,5 @@ export default function Login({ onLogin }) {
     </div>
   )
 }
+
 
