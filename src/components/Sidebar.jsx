@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { IconoNegocio, LogoLRM } from './IconosMarca'
+import CambiarClave from './CambiarClave'
 
 const NEGOCIOS = [
   { id:'zabu',        nombre:'ZABÚ',            color:'#C9A84C', estado:'activo'  },
@@ -283,6 +284,7 @@ export default function Sidebar({ vista, navActivo, onNavLRM, onVolverLRM, onIrC
           </div>
         </div>
         {isNeg && vista === 'inversiones' && <BotonInstalar />}
+        <CambiarClave usuario={usuario} />
         <div onClick={onCerrarSesion}
           style={{ width:'100%', padding:'7px 10px', borderRadius:8, background:'rgba(224,82,82,0.08)', border:'0.5px solid rgba(224,82,82,0.2)', color:'#e05252', fontSize:11, cursor:'pointer', textAlign:'center', fontWeight:600, transition:'all .15s' }}
           onMouseOver={e => e.currentTarget.style.background='rgba(224,82,82,0.15)'}
@@ -313,4 +315,5 @@ function BotonInstalar() {
     </div>
   )
 }
+
 
