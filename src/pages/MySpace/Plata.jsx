@@ -4,6 +4,7 @@ import { PERSONAS, P_COLOR, P_EMOJI, CATS_GASTO, esCredito } from './Finanzas'
 import { Cuentas, Fijos, Orden, RegistroRapido, SelectCuenta, useCuentas } from './Cuentas'
 import { FechasDePago } from './Pagos'
 import { PegarRecibo } from './Recibos'
+import ImportarExtracto from './ImportarExtracto'
 import { NEGOCIOS } from '../../lib/espacios'
 
 function cop(n) {
@@ -1594,6 +1595,7 @@ export default function Plata() {
     { id:'cuentas',    label:'Cuentas'    },
     { id:'gastos',     label:'Gastos'     },
     { id:'ingresos',   label:'Ingresos'   },
+    { id:'importar',   label:'🏦 Importar extracto' },
     { id:'orden',      label:'Orden'      },
     { id:'fijos',      label:'Fijos'      },
     { id:'fechas',     label:'Fechas de pago' },
@@ -1616,6 +1618,7 @@ export default function Plata() {
       {tab==='fijos'      && <Fijos />}
       {tab==='fechas'     && <FechasDePago />}
       {tab==='ingresos'   && <Ingresos />}
+      {tab==='importar'   && <ImportarExtracto />}
       {tab==='gastos'     && <Gastos key={vuelta} />}
       {tab==='deudas'     && <Deudas />}
       {tab==='comparador' && <Comparador />}
@@ -1624,3 +1627,4 @@ export default function Plata() {
     </div>
   )
 }
+
