@@ -9,6 +9,7 @@ import { hoyISO, fechaCorta, NICHOS_LRM, nichoPrincipal } from './LRMClientes'
 import { ETAPAS } from './Dashboard'
 import { useDivisas } from '../../lib/divisas'
 import Documentos from '../../components/Documentos'
+import { ESTADOS_GUIA, NOMBRE_TRANSP, transportadoraDe, linkPrueba, horasSinBodega, enAlerta, actualizarRastreo, refrescarPendientes } from './rastreoGuias'
 import { BODEGA_POR_DEFECTO, useDatosLRM, AVISOS_LRM, DIAS_TRANSITO, logoDocumentoHTML, linkRastreo } from './datosLRM'
 import { linkWhatsApp } from './LRMClientes'
 import { clientePorCasillero } from './casillero'
@@ -125,7 +126,7 @@ export default function Cargas() {
           <button onClick={() => setVerBodegas(true)} className="btn" style={{ fontSize:11 }}>⚙ Bodegas</button>
         </div>
         <div style={{ display:'flex', gap:8 }}>
-          {prealertas && <button id="btn-prealertas" onClick={() => setVerPre(true)} className={prealertas.length ? 'btn-gold' : 'btn'} style={{ padding:'9px 14px' }}>📬 Prealertas{prealertas.length ? ` (${prealertas.length})` : ''}</button>}
+          {prealertas && <button id="btn-prealertas" onClick={() => setVerPre(true)} className={prealertas.length ? 'btn-gold' : 'btn'} style={{ padding:'9px 14px', ...(prealertas.some(enAlerta) ? { background:'rgba(224,82,82,0.15)', borderColor:'var(--red)', color:'var(--red)' } : {}) }}>📬 Prealertas{prealertas.length ? ` (${prealertas.length})` : ''}{prealertas.some(enAlerta) ? ` · 🚨 ${prealertas.filter(enAlerta).length}` : ''}</button>}
           <button id="btn-cbm" onClick={() => setVerCbm(true)} className="btn" style={{ padding:'9px 14px' }}>📦 Costo por CBM</button>
           <button id="btn-relacion" onClick={() => setRelacion([])} className="btn" style={{ padding:'9px 14px' }}>📋 Relación de recibidos</button>
           <button onClick={() => setNuevo(true)} className="btn-gold" style={{ padding:'9px 18px' }}>+ Recibo de bodega</button>
@@ -273,18 +274,34 @@ function ModalPrealertas({ lista, clientes, onCerrar, onCambio, onRecibir }) {
   const guardar = async () => {
     if (!nueva.cliente_id) return setError('Elige el cliente.')
     if (!nueva.descripcion.trim() && !nueva.tracking.trim()) return setError('Pon la guía (tracking) o qué es.')
-    const { error: e } = await supabase.from('lrm_prealertas').insert({
+    const tn = nueva.tracking.replace(/\s/g, '').toUpperCase()
+    const { data: creada, error: e } = await supabase.from('lrm_prealertas').insert({
+      transportadora: tn ? NOMBRE_TRANSP[transportadoraDe(tn, nueva.tienda)] : null,
       cliente_id: nueva.cliente_id, tienda: nueva.tienda || null, tracking: nueva.tracking.replace(/\s/g, '').toUpperCase() || null,
       descripcion: nueva.descripcion.trim() || 'Compra ' + (nueva.tienda || ''), categoria: nueva.categoria || null,
       unidades: n2(nueva.unidades) || null, valor_usd: n2(nueva.valor_usd) || null, notas: nueva.notas || null,
-    })
+    }).select().single()
     if (e) return setError('No se pudo guardar: ' + e.message)
     setNueva(null); setError(''); onCambio()
+    if (creada?.tracking) { await actualizarRastreo(creada); onCambio() }
   }
   const nombre = id => clientes.find(c => c.id === id)?.nombre || '—'
   const casillero = id => clientes.find(c => c.id === id)?.casillero
   const cancelar = async x => { await supabase.from('lrm_prealertas').update({ estado:'cancelada' }).eq('id', x.id); onCambio() }
   const dias = iso => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000)
+  const [abierta, setAbierta] = useState(null)
+  const [rastreando, setRastreando] = useState({})
+  const [aviso, setAviso] = useState('')
+  // Al abrir: refresca solas las guías que no se han mirado en 3 horas
+  useEffect(() => { refrescarPendientes(lista).then(n => { if (n) onCambio() }) }, [])
+  const rastrear = async x => {
+    setRastreando(p => ({ ...p, [x.id]: true })); setAviso('')
+    const r = await actualizarRastreo(x)
+    setRastreando(p => ({ ...p, [x.id]: false })); if (r.error) setAviso(r.error); onCambio()
+  }
+  const alertas = lista.filter(enAlerta)
+  const orden = [...lista].sort((a, b) => (enAlerta(b) - enAlerta(a)) || String(a.created_at).localeCompare(String(b.created_at)))
+  const hora = iso => iso ? new Date(iso).toLocaleString('es-CO', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' }) : ''
   return (
     <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'center', justifyContent:'center', zIndex:100, padding:12 }}>
       <div style={{ background:'var(--bg2)', borderRadius:16, padding:22, width:'100%', maxWidth:720, border:'1px solid var(--gold-border)', maxHeight:'94vh', overflowY:'auto' }}>
@@ -292,7 +309,13 @@ function ModalPrealertas({ lista, clientes, onCerrar, onCambio, onRecibir }) {
           <div style={{ fontSize:18, fontWeight:800, color:'var(--text)' }}>📬 Prealertas</div>
           {!nueva && <button id="pre-nueva" onClick={() => setNueva(vacio)} className="btn-gold" style={{ width:'auto', fontSize:12, padding:'6px 14px' }}>+ Anotar guía</button>}
         </div>
-        <div style={{ fontSize:12, color:'var(--text3)', marginBottom:14 }}>Cuando un cliente te mande la guía de su compra, anótala aquí. Al llegar a bodega dale <b>Llegó → recibo</b> y se abre el recibo con todo lleno.</div>
+        <div style={{ fontSize:12, color:'var(--text3)', marginBottom:14 }}>Cuando un cliente te mande la guía de su compra, anótala aquí: la app la rastrea sola (USPS, UPS, FedEx, DHL, Amazon, China…). Al llegar a bodega dale <b>Llegó → recibo</b> y se abre el recibo con todo lleno.</div>
+        {alertas.length > 0 && (
+          <div id="pre-alerta" style={{ padding:'10px 12px', borderRadius:10, background:'rgba(224,82,82,0.12)', border:'1px solid var(--red)', marginBottom:12, fontSize:12.5, color:'var(--text)', lineHeight:1.5 }}>
+            🚨 <b>{alertas.length} {alertas.length === 1 ? 'guía aparece entregada' : 'guías aparecen entregadas'} pero no {alertas.length === 1 ? 'ha llegado' : 'han llegado'} a bodega</b> (más de {24} h). Descarga la prueba de entrega, súbela a la prealerta y reclama hoy a la bodega o a la transportadora.
+          </div>
+        )}
+        {aviso && <div style={{ fontSize:12, color:'#E8A23A', marginBottom:10 }}>{aviso}</div>}
         {nueva && (
           <div id="pre-form" style={{ padding:'12px 14px', borderRadius:10, background:'var(--bg4)', marginBottom:14 }}>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap:10 }}>
@@ -312,17 +335,57 @@ function ModalPrealertas({ lista, clientes, onCerrar, onCambio, onRecibir }) {
             </div>
           </div>
         )}
-        {lista.length === 0 ? <Vacio>No hay guías pendientes por llegar.</Vacio> : lista.map(x => (
-          <div key={x.id} className="pre-fila" style={{ padding:'10px 0', borderTop:'1px solid var(--border)', display:'flex', gap:10, alignItems:'center', flexWrap:'wrap' }}>
-            <div style={{ flex:1, minWidth:220 }}>
-              <div style={{ fontSize:13.5, fontWeight:700, color:'var(--text)' }}>{x.descripcion}</div>
-              <div style={{ fontSize:11.5, color:'var(--text3)' }}>{nombre(x.cliente_id)}{casillero(x.cliente_id) ? ` · ${casillero(x.cliente_id)}` : ''} · {[x.tienda, x.tracking, x.categoria, x.unidades ? `${fmt(x.unidades, 0)} u` : null, x.valor_usd ? `US$${fmt(x.valor_usd, 2)}` : null].filter(Boolean).join(' · ')}</div>
-              <div style={{ fontSize:11, color: dias(x.created_at) > 10 ? '#E8A23A' : 'var(--text4)' }}>Anotada {fechaCorta(String(x.created_at).slice(0, 10))}{dias(x.created_at) > 10 ? ` · hace ${dias(x.created_at)} días, revisa con la bodega` : ''}{x.notas ? ` · ${x.notas}` : ''}</div>
+        {lista.length === 0 ? <Vacio>No hay guías pendientes por llegar.</Vacio> : orden.map(x => {
+          const st = ESTADOS_GUIA[x.rastreo_estado] || null
+          const hsb = horasSinBodega(x), alerta = enAlerta(x)
+          return (
+          <div key={x.id} className="pre-fila" style={{ padding:'10px 0', borderTop:'1px solid var(--border)', ...(alerta ? { background:'rgba(224,82,82,0.06)', borderLeft:'3px solid var(--red)', paddingLeft:10 } : {}) }}>
+            <div style={{ display:'flex', gap:10, alignItems:'center', flexWrap:'wrap' }}>
+              <div style={{ flex:1, minWidth:220 }}>
+                <div style={{ fontSize:13.5, fontWeight:700, color:'var(--text)' }}>{x.descripcion}</div>
+                <div style={{ fontSize:11.5, color:'var(--text3)' }}>{nombre(x.cliente_id)}{casillero(x.cliente_id) ? ` · ${casillero(x.cliente_id)}` : ''} · {[x.tienda, x.tracking, x.categoria, x.unidades ? `${fmt(x.unidades, 0)} u` : null, x.valor_usd ? `US$${fmt(x.valor_usd, 2)}` : null].filter(Boolean).join(' · ')}</div>
+                <div style={{ fontSize:11, color: dias(x.created_at) > 10 ? '#E8A23A' : 'var(--text4)' }}>Anotada {fechaCorta(String(x.created_at).slice(0, 10))}{dias(x.created_at) > 10 ? ` · hace ${dias(x.created_at)} días, revisa con la bodega` : ''}{x.notas ? ` · ${x.notas}` : ''}</div>
+              </div>
+              <button onClick={() => onRecibir(x)} className="btn-green" style={{ width:'auto', fontSize:12, padding:'6px 12px' }}>Llegó → recibo</button>
+              <button onClick={() => cancelar(x)} className="btn" style={{ width:'auto', fontSize:11, padding:'6px 10px' }}>Cancelar</button>
             </div>
-            <button onClick={() => onRecibir(x)} className="btn-green" style={{ width:'auto', fontSize:12, padding:'6px 12px' }}>Llegó → recibo</button>
-            <button onClick={() => cancelar(x)} className="btn" style={{ width:'auto', fontSize:11, padding:'6px 10px' }}>Cancelar</button>
+            {x.tracking && (
+              <div className="pre-rastreo" style={{ marginTop:8, padding:'8px 10px', borderRadius:8, background:'var(--bg4)', fontSize:12 }}>
+                <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
+                  <span style={{ fontWeight:800, color: st?.c || 'var(--text3)' }}>{st ? `${st.i} ${st.l}` : '⏳ Sin rastrear'}</span>
+                  {x.transportadora && <span style={{ color:'var(--text3)' }}>· {x.transportadora}</span>}
+                  {x.rastreo_detalle && <span style={{ color:'var(--text2)', flex:'1 1 200px', minWidth:0 }}>· {x.rastreo_detalle}{x.rastreo_lugar ? ` (${x.rastreo_lugar})` : ''}</span>}
+                </div>
+                {x.rastreo_estado === 'delivered' && (
+                  <div style={{ marginTop:4, color: alerta ? 'var(--red)' : 'var(--text2)' }}>
+                    Entregada {hora(x.rastreo_entregado_at)}{x.rastreo_firmado ? ` · firmó: ${x.rastreo_firmado}` : ' · sin firma registrada'}
+                    {hsb != null && ` · lleva ${Math.floor(hsb)} h sin aparecer en bodega`}
+                  </div>
+                )}
+                {x.rastreo_estimada && x.rastreo_estado !== 'delivered' && <div style={{ marginTop:4, color:'var(--text3)' }}>Llega aprox. {fechaCorta(String(x.rastreo_estimada).slice(0, 10))}</div>}
+                {x.rastreo_error && <div style={{ marginTop:4, color:'#E8A23A' }}>{x.rastreo_error}</div>}
+                <div style={{ display:'flex', gap:6, marginTop:8, flexWrap:'wrap', alignItems:'center' }}>
+                  <button className="btn pre-actualizar" disabled={rastreando[x.id]} onClick={() => rastrear(x)} style={{ width:'auto', fontSize:11, padding:'4px 10px' }}>{rastreando[x.id] ? 'Rastreando…' : '🔄 Actualizar'}</button>
+                  <a className="btn" href={linkPrueba(x.tracking, x.transportadora || x.tienda)} target="_blank" rel="noreferrer" style={{ width:'auto', fontSize:11, padding:'4px 10px', textDecoration:'none', ...(x.rastreo_estado === 'delivered' ? { color:'var(--gold)', borderColor:'var(--gold-border)' } : {}) }}>📄 {x.rastreo_estado === 'delivered' ? 'Prueba de entrega' : 'Ver en la transportadora'}</a>
+                  <button className="btn" onClick={() => setAbierta(abierta === x.id ? null : x.id)} style={{ width:'auto', fontSize:11, padding:'4px 10px' }}>{abierta === x.id ? 'Ocultar' : `Historial${(x.rastreo_eventos || []).length ? ` (${x.rastreo_eventos.length})` : ''} y archivos`}</button>
+                  {x.rastreo_at && <span style={{ fontSize:10.5, color:'var(--text4)' }}>Revisado {hora(x.rastreo_at)}</span>}
+                </div>
+                {abierta === x.id && (
+                  <div style={{ marginTop:10 }}>
+                    {(x.rastreo_eventos || []).length === 0 ? <div style={{ color:'var(--text3)' }}>Todavía no hay movimientos.</div> : (x.rastreo_eventos || []).map((e, i) => (
+                      <div key={i} style={{ display:'flex', gap:8, padding:'5px 0', borderBottom:'1px solid var(--border)' }}>
+                        <span style={{ color: (ESTADOS_GUIA[e.estado] || {}).c || 'var(--text3)', flexShrink:0 }}>{(ESTADOS_GUIA[e.estado] || {}).i || '•'}</span>
+                        <span style={{ color:'var(--text3)', width:96, flexShrink:0 }}>{hora(e.fecha)}</span>
+                        <span style={{ color:'var(--text2)' }}>{e.texto}{e.lugar ? ` · ${e.lugar}` : ''}</span>
+                      </div>
+                    ))}
+                    <div style={{ marginTop:10 }}><Documentos entidad="prealerta" entidadId={x.id} clienteId={x.cliente_id} titulo="Prueba de entrega y soportes" compacto /></div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-        ))}
+        )})}
         <button onClick={onCerrar} className="btn" style={{ marginTop:14 }}>Cerrar</button>
       </div>
     </div>
